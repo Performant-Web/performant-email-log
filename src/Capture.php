@@ -247,7 +247,7 @@ final class Capture {
 			$record = array_merge( $record, array_intersect_key( $filtered, array_flip( array( 'recipients', 'subject', 'attachments', 'source' ) ) ) );
 		}
 		$record  = Message::limit( $record );
-		$columns = array_merge( Message::columns( $record ), array( 'body_state' => 'off' ) );
+		$columns = array_merge( Message::columns( $record ), BodyPolicy::columns( $args ) );
 		if ( null !== $origin[1] ) {
 			$columns['resent_from'] = $origin[1];
 		}
@@ -328,10 +328,11 @@ final class Capture {
 
 	/**
 	 * Store an error of ours in perfmail_state, once per request; nothing is printed or logged.
+	 * BodyPolicy's listeners use the same slot.
 	 *
 	 * @param \Throwable|string $error The exception, or a database error text.
 	 */
-	private static function record_error( $error ): void {
+	public static function record_error( $error ): void {
 		if ( self::$error_stored ) {
 			return;
 		}

@@ -17,6 +17,7 @@ Performant Email Log is in development and not yet released.
 
 * Filter `perfmail_record( $record, $args )`: change `recipients`, `subject`, `attachments` or `source` before an email is logged, or return `false` to not log it. `$args` is what WordPress passed to `wp_mail`.
 * Filter `perfmail_max_rows`: the most rows the log keeps (10,000 by default; a value under 100 counts as 100).
+* Filter `perfmail_store_body( $store, $args )`: return `false` to not store the content of one email while "Keep message content" is on. `$args` is what WordPress passed to `wp_mail`.
 * Action `perfmail_result( $id, $status, $record )`: runs after a `sent` or `failed` result is saved. `$record` is the saved row as an array, without the plain address copy, the message and the header lines.
 
 == Changelog ==
@@ -26,4 +27,5 @@ Performant Email Log is in development and not yet released.
 * Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.
 * Retention: logged emails older than the Settings tab's "Keep logged emails for" (7, 30, 90 or 365 days; 30 by default) are deleted once a day, and the log keeps at most 10,000 emails, oldest deleted first.
 * Settings tab: "Empty the log" and "Delete stored messages", each after a confirmation that names the number of emails, run in the background 500 rows at a time with progress and a Cancel button.
+* Message content: "Keep message content" on the Settings tab (off by default) stores each email's body and header lines, up to 100 KB of the body and 4,000 bytes of header lines. WordPress's password-reset and new-user emails are never stored. Switching it off stops storing; content already stored stays until deleted.
 * Privacy: Tools → Export Personal Data and Erase Personal Data cover the log. Export lists each logged email sent to the address (time, subject, result, To, Cc or Bcc), with the message only when that address was its sole recipient; erase deletes every logged email that names the address. Suggested privacy-policy text says what is logged, for how long, and that nothing leaves the site.

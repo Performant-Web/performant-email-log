@@ -66,6 +66,36 @@ class SettingsRestTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'unknown', get_option( 'perfmail_settings' ) );
 	}
 
+	public function test_admin_saves_store_bodies(): void {
+		$response = $this->save( array( 'store_bodies' => true ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $response->get_data()['store_bodies'] );
+		$this->assertTrue( Screen::settings()['store_bodies'] );
+
+		$this->assertSame( 200, $this->save( array( 'store_bodies' => false ) )->get_status() );
+		$this->assertFalse( Screen::settings()['store_bodies'] );
+	}
+
+	public function test_store_bodies_must_be_a_boolean(): void {
+		$response = $this->save( array( 'store_bodies' => 'yes' ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfmail_bad_value', $response->get_data()['code'] );
+		$this->assertSame( 'store_bodies', $response->get_data()['data']['field'] );
+		$this->assertFalse( Screen::settings()['store_bodies'] );
+	}
+
+	public function test_settings_tab_shows_the_switch_and_its_warning(): void {
+		$_GET['tab'] = 'settings';
+		ob_start();
+		Screen::render();
+		$html = (string) ob_get_clean();
+		unset( $_GET['tab'] );
+		$this->assertSame( 1, preg_match( '/<input type="checkbox" id="perfmail-store-bodies" name="store_bodies"[^>]*>/', $html, $input ) );
+		$this->assertStringNotContainsString( 'checked', $input[0] );
+		$this->assertStringContainsString( 'Keep message content', $html );
+		$this->assertStringContainsString( 'Stored messages can include order details and personal information. Anyone who can read this site&#039;s database or its backups can read them. Password emails are never stored.', $html );
+	}
+
 	public function test_a_value_not_offered_is_refused(): void {
 		$response = $this->save( array( 'retention_days' => 45 ) );
 		$this->assertSame( 400, $response->get_status() );
