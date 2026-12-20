@@ -157,6 +157,10 @@ final class Lifecycle {
 	 * @param \WP_Site $site The new site.
 	 */
 	public static function on_new_site( $site ): void {
+		// A sign-up finished from the front end has not loaded wp-admin/includes/plugin.php.
+		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
 		if ( ! is_plugin_active_for_network( plugin_basename( PERFMAIL_FILE ) ) ) {
 			return;
 		}
