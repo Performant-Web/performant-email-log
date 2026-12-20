@@ -396,6 +396,20 @@ final class Log {
 	}
 
 	/**
+	 * The creation time of the newest row (UTC), or null for an empty table.
+	 */
+	public static function newest_created(): ?string {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; the created index covers it.
+		$created = $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(created) FROM %i', Lifecycle::table() ) );
+		self::finish( $state );
+
+		return is_string( $created ) ? $created : null;
+	}
+
+	/**
 	 * The WHERE text and its values for a set of filters.
 	 *
 	 * @param array<string, string> $filters status, from, to (Y-m-d, site time zone) and s.
