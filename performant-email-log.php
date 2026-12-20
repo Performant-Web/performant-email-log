@@ -39,3 +39,4 @@ Performant\EmailLog\Capture::register();
 
 add_action( 'plugins_loaded', array( Performant\EmailLog\Plugin::class, 'boot' ) );
 register_activation_hook( __FILE__, array( Performant\EmailLog\Lifecycle::class, 'activate' ) );
+register_deactivation_hook( __FILE__, array( Performant\EmailLog\Lifecycle::class, 'deactivate' ) );
