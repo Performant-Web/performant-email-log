@@ -209,13 +209,14 @@ final class Capture {
 		}
 		try {
 			$data    = $error->get_error_data();
+			$message = $error->get_error_message();
 			$subject = is_array( $data ) && isset( $data['subject'] ) ? (string) $data['subject'] : null;
 			self::report(
 				$subject,
 				array(
 					'status' => 'failed',
-					'error'  => mb_substr( $error->get_error_message(), 0, self::MAX_ERROR ),
-					'cause'  => 'other', // Until Causes (milestone 3) matches the error.
+					'error'  => mb_substr( $message, 0, self::MAX_ERROR ),
+					'cause'  => Causes::match( $message ), // The whole message, before the cut.
 				)
 			);
 		} catch ( \Throwable $e ) {

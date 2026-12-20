@@ -13,6 +13,28 @@ Logs every email your site sends and shows which ones failed, and why. Message c
 
 Performant Email Log is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= "Could not instantiate mail function." =
+
+PHP's mail() function could not be started. This server can't send email by itself. Ask your host to enable it, or set up a mail plugin that sends through a mail service.
+
+= "SMTP Error: Could not connect to SMTP host." =
+
+The site could not connect to the mail server, or the connection timed out. Check the server name and port in your mail plugin. Some hosts block outgoing mail ports: ask yours. The same applies to "SMTP connect() failed."
+
+= "SMTP Error: Could not authenticate." =
+
+The mail server rejected the user name or password. Check them in your mail plugin. Gmail and Microsoft accounts may need an app password or a sign-in connection.
+
+= "The following From address failed:" =
+
+The From address is invalid or was rejected. Use a From address on your own domain that your mail service allows. "Invalid address: (From)" means the same.
+
+= "SMTP Error: The following recipients failed:" =
+
+An address is invalid, was rejected, or no recipient was given ("Invalid address:", "You must provide at least one recipient email address."). Check the address. The email was not sent to anyone.
+
 == For developers ==
 
 * Filter `perfmail_record( $record, $args )`: change `recipients`, `subject`, `attachments` or `source` before an email is logged, or return `false` to not log it. `$args` is what WordPress passed to `wp_mail`.
@@ -24,6 +46,7 @@ Performant Email Log is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* A failed email shows its cause and a fix beside the mailer's error, word for word: in the list, in the email view and in the red status header.
 * The status header shows notes under its main line: when the last email could not be logged, and when another plugin replaces WordPress's mail function. A green or grey header with a note turns amber.
 * The email view: one logged email with every stored field and a sandboxed HTML preview that makes no request and runs no script.
 * Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.
