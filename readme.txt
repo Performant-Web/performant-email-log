@@ -13,6 +13,11 @@ Logs every email your site sends and shows which ones failed, and why. Message c
 
 Performant Email Log is in development and not yet released.
 
+== For developers ==
+
+* Filter `perfmail_record( $record, $args )`: change `recipients`, `subject`, `attachments` or `source` before an email is logged, or return `false` to not log it. `$args` is what WordPress passed to `wp_mail`.
+* Action `perfmail_result( $id, $status, $record )`: runs after a `sent` or `failed` result is saved. `$record` is the saved row as an array, without the plain address copy, the message and the header lines.
+
 == Changelog ==
 
 = 0.1.0 =

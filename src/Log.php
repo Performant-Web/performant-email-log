@@ -35,6 +35,8 @@ final class Log {
 	public static function insert( array $columns ): ?int {
 		global $wpdb;
 
+		// Plain prepared SQL, not $wpdb->insert()/update(): those look up the table's columns first, one
+		// more query on every request that sends an email (SPEC §10: exactly two).
 		$row   = array_merge(
 			$columns,
 			array(
@@ -42,9 +44,14 @@ final class Log {
 				'status'  => 'unknown',
 			)
 		);
+		$parts = self::split( $row );
+		$names = $parts[0];
+		$marks = $parts[1];
+		$args  = $parts[2];
+
 		$state = self::silence();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, written once per email (SPEC §10).
-		$done = $wpdb->insert( Lifecycle::table(), $row, self::formats( $row ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table, written once per email; placeholders built from our own column names (SPEC §10).
+		$done = $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (' . implode( ', ', array_fill( 0, count( $names ), '%i' ) ) . ') VALUES (' . implode( ', ', $marks ) . ')', array_merge( array( Lifecycle::table() ), $names, $args ) ) );
 		$id   = false === $done ? null : (int) $wpdb->insert_id;
 		self::finish( $state );
 
@@ -61,10 +68,26 @@ final class Log {
 	public static function set_result( int $id, array $fields ): bool {
 		global $wpdb;
 
-		$data  = array_intersect_key( $fields, array_flip( self::RESULT_FIELDS ) );
-		$state = self::silence();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, written once per email (SPEC §10).
-		$done = $wpdb->update( Lifecycle::table(), $data, array( 'id' => $id ), self::formats( $data ), array( '%d' ) );
+		$data = array_intersect_key( $fields, array_flip( self::RESULT_FIELDS ) );
+		if ( ! $data ) {
+			return true;
+		}
+		list( $names, $marks, $args ) = self::split( $data );
+		$sets                         = array();
+		foreach ( $marks as $i => $mark ) {
+			$sets[] = '%i = ' . $mark;
+		}
+		$params = array( Lifecycle::table() );
+		foreach ( $names as $i => $name ) {
+			$params[] = $name;
+			if ( '%s' === $marks[ $i ] ) {
+				$params[] = array_shift( $args );
+			}
+		}
+		$params[] = $id;
+		$state    = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table, written once per email; placeholders built from our own column names (SPEC §10).
+		$done = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d', $params ) );
 		self::finish( $state );
 
 		return false !== $done;
@@ -131,13 +154,25 @@ final class Log {
 	}
 
 	/**
-	 * Every value is written as a string; NULL is written as NULL.
+	 * Column names, placeholders and values for a write: NULL is written as the word NULL, the rest as strings.
 	 *
 	 * @param array<string, mixed> $data Column values.
-	 * @return string[]
+	 * @return array{0: string[], 1: string[], 2: string[]} Names, one placeholder each, and the values for the %s ones.
 	 */
-	private static function formats( array $data ): array {
-		return array_fill( 0, count( $data ), '%s' );
+	private static function split( array $data ): array {
+		$names = array();
+		$marks = array();
+		$args  = array();
+		foreach ( $data as $name => $value ) {
+			$names[] = (string) $name;
+			if ( null === $value ) {
+				$marks[] = 'NULL';
+			} else {
+				$marks[] = '%s';
+				$args[]  = (string) $value;
+			}
+		}
+		return array( $names, $marks, $args );
 	}
 
 	/**

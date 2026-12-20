@@ -68,7 +68,7 @@ class MailLabTest extends LabTestCase {
 		$this->send( 'connect@lab.test' );
 
 		$subjects = wp_list_pluck( wp_list_pluck( perfmail_lab_sent(), 'args' ), 'subject' );
-		$this->assertSame( array( 'Hi', 'nested: inner' ), $subjects );
+		$this->assertSame( array( 'Hi', 'double: inner' ), $subjects );
 	}
 
 	public function test_double_fires_its_own_failure_and_returns_false() {
