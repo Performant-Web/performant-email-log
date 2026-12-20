@@ -132,6 +132,14 @@ final class Status {
 				'text' => sprintf( __( 'The last email could not be logged: %s', 'performant-email-log' ), $error ),
 			);
 		}
+		$alert = self::alert_error();
+		if ( null !== $alert ) {
+			$notes[] = array(
+				'key'  => 'alert_error',
+				/* translators: 1: the alert's address, 2: the error. */
+				'text' => sprintf( __( 'The alert email to %1$s could not be sent: %2$s. Failed emails still show on this screen.', 'performant-email-log' ), Screen::settings()['alert_address'], $alert ),
+			);
+		}
 		$mail_file = $mail_file ?? self::mail_function_file();
 		if ( null !== $mail_file && wp_normalize_path( $mail_file ) !== wp_normalize_path( ABSPATH . 'wp-includes/pluggable.php' ) ) {
 			$notes[] = array(
@@ -171,6 +179,14 @@ final class Status {
 			return null;
 		}
 		return $text;
+	}
+
+	/**
+	 * The alert email's own error (SPEC §8 F7), while the alert is on.
+	 */
+	private static function alert_error(): ?string {
+		$error = (string) ( Alerts::state()['alert_error'] ?? '' );
+		return '' === $error || empty( Screen::settings()['alert_email'] ) ? null : $error;
 	}
 
 	/**

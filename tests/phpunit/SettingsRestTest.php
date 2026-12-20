@@ -1,6 +1,6 @@
 <?php
 /**
- * POST /settings (SPEC §9) for retention_days (SPEC §8 F8, F10).
+ * POST /settings (SPEC §9) for retention_days (SPEC §8 F8, F10) and the email alert (SPEC §8 F7).
  *
  * @package Performant\EmailLog
  */
@@ -9,6 +9,7 @@ namespace Performant\EmailLog\Tests;
 
 use Performant\EmailLog\Admin\Screen;
 use Performant\EmailLog\Core\Jobs;
+use Performant\EmailLog\Lifecycle;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -111,6 +112,123 @@ class SettingsRestTest extends WP_UnitTestCase {
 		$this->save( array( 'retention_days' => 7 ) );
 		$this->assertIsInt( wp_next_scheduled( 'perfmail_job_cleanup' ) );
 		$this->assertCount( 1, $this->runs() );
+	}
+
+	public function test_switching_the_alert_on_saves_the_address_and_skips_earlier_failures(): void {
+		Lifecycle::activate( false );
+		global $wpdb;
+		foreach ( array( 1, 2 ) as $unused ) {
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				Lifecycle::table(),
+				array(
+					'created'    => gmdate( 'Y-m-d H:i:s' ),
+					'status'     => 'failed',
+					'origin'     => 'site',
+					'recipients' => '{}',
+					'addresses'  => 'a@lab.test',
+					'subject'    => 'Hi',
+				)
+			);
+		}
+		$highest  = (int) $wpdb->insert_id;
+		$response = $this->save(
+			array(
+				'alert_email'   => true,
+				'alert_address' => ' owner@lab.test ',
+			)
+		);
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( Screen::settings()['alert_email'] );
+		$this->assertSame( 'owner@lab.test', Screen::settings()['alert_address'] );
+		$this->assertSame( $highest, get_option( 'perfmail_state' )['alert_last_id'] );
+	}
+
+	public function test_the_alert_needs_a_valid_address(): void {
+		$response = $this->save(
+			array(
+				'alert_email'   => true,
+				'alert_address' => 'not-an-address',
+			)
+		);
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfmail_bad_address', $response->get_data()['code'] );
+		$this->assertSame( 'alert_address', $response->get_data()['data']['field'] );
+		$this->assertFalse( Screen::settings()['alert_email'] );
+
+		$this->assertSame( 400, $this->save( array( 'alert_email' => true ) )->get_status() );
+		$this->assertSame( 200, $this->save( array( 'alert_email' => false ) )->get_status() );
+	}
+
+	public function test_alert_email_must_be_a_boolean(): void {
+		$response = $this->save( array( 'alert_email' => 'yes' ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfmail_bad_value', $response->get_data()['code'] );
+		$this->assertSame( 'alert_email', $response->get_data()['data']['field'] );
+	}
+
+	public function test_switching_the_alert_off_clears_its_state_and_job(): void {
+		$this->save(
+			array(
+				'alert_email'   => true,
+				'alert_address' => 'owner@lab.test',
+			)
+		);
+		update_option(
+			'perfmail_state',
+			array(
+				'alert_due'     => time() + 300,
+				'alert_error'   => 'Could not connect',
+				'alert_last_id' => 4,
+			),
+			false
+		);
+		Jobs::start_at( 'alert', time() + 300 );
+		$this->assertIsInt( wp_next_scheduled( 'perfmail_job_alert' ) );
+
+		$this->assertSame( 200, $this->save( array( 'alert_email' => false ) )->get_status() );
+		$state = get_option( 'perfmail_state' );
+		$this->assertArrayNotHasKey( 'alert_due', $state );
+		$this->assertArrayNotHasKey( 'alert_error', $state );
+		$this->assertFalse( wp_next_scheduled( 'perfmail_job_alert' ) );
+	}
+
+	public function test_offer_done_stays_done(): void {
+		$this->assertSame( 200, $this->save( array( 'offer_done' => true ) )->get_status() );
+		$this->assertTrue( Screen::settings()['offer_done'] );
+		$this->save( array( 'offer_done' => false ) );
+		$this->assertTrue( Screen::settings()['offer_done'] );
+		$this->assertFalse( Screen::settings()['alert_email'] );
+		$this->assertFalse( Screen::settings()['store_bodies'] );
+	}
+
+	public function test_the_settings_stay_small_with_the_longest_address(): void {
+		$address  = str_repeat( 'a', 64 ) . '@' . str_repeat( 'b', 63 ) . '.' . str_repeat( 'c', 63 ) . '.' . str_repeat( 'd', 56 ) . '.test';
+		$response = $this->save(
+			array(
+				'store_bodies'   => true,
+				'retention_days' => 365,
+				'alert_email'    => true,
+				'alert_address'  => $address,
+				'offer_done'     => true,
+			)
+		);
+		$this->assertSame( 254, strlen( $address ) );
+		$this->assertSame( 200, $response->get_status() );
+		$size = strlen( maybe_serialize( get_option( 'perfmail_settings' ) ) ) + strlen( maybe_serialize( get_option( 'perfmail_db_version', '1' ) ) );
+		$this->assertLessThan( 600, $size );
+	}
+
+	public function test_settings_tab_shows_the_alert_switch_and_address(): void {
+		$_GET['tab'] = 'settings';
+		ob_start();
+		Screen::render();
+		$html = (string) ob_get_clean();
+		unset( $_GET['tab'] );
+		$this->assertSame( 1, preg_match( '/<input type="checkbox" id="perfmail-alert-email" name="alert_email"[^>]*>/', $html, $input ) );
+		$this->assertStringNotContainsString( 'checked', $input[0] );
+		$this->assertSame( 1, preg_match( '/<input type="email" id="perfmail-alert-address" name="alert_address"[^>]*>/', $html, $address ) );
+		$this->assertStringContainsString( 'value="' . esc_attr( wp_get_current_user()->user_email ) . '"', $address[0] );
+		$this->assertStringContainsString( 'If the site can&#039;t send any email, this alert can&#039;t arrive either.', $html );
 	}
 
 	/**

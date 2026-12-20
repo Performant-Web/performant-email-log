@@ -180,6 +180,60 @@
 		} );
 	}
 
+	/* The first-visit card (SPEC §8 F7): Save sends both switches, No thanks only offer_done. Either reloads the page without it. */
+	function answerCard( form, data ) {
+		form.querySelectorAll( 'button' ).forEach( function ( button ) {
+			button.disabled = true;
+		} );
+		wp.apiFetch( {
+			path: '/performant-email-log/v1/settings',
+			method: 'POST',
+			data: Object.assign( { offer_done: true }, data ),
+		} )
+			.then( function () {
+				window.location.reload();
+			} )
+			.catch( function ( error ) {
+				const div = document.createElement( 'div' );
+				const p = document.createElement( 'p' );
+				div.className = 'notice notice-error inline';
+				p.textContent =
+					error && error.message
+						? error.message
+						: __(
+								'The settings could not be saved.',
+								'performant-email-log'
+							);
+				div.appendChild( p );
+				document
+					.getElementById( 'perfmail-offer-result' )
+					.replaceChildren( div );
+				form.querySelectorAll( 'button' ).forEach( function ( button ) {
+					button.disabled = false;
+				} );
+			} );
+	}
+
+	document.addEventListener( 'submit', function ( event ) {
+		const form = event.target;
+		if ( 'perfmail-offer' !== form.id ) {
+			return;
+		}
+		event.preventDefault();
+		answerCard( form, {
+			store_bodies: form.store_bodies.checked,
+			alert_email: form.alert_email.checked,
+			alert_address: form.alert_address.value,
+		} );
+	} );
+
+	document.addEventListener( 'click', function ( event ) {
+		if ( ! event.target.classList.contains( 'perfmail-offer-no' ) ) {
+			return;
+		}
+		answerCard( document.getElementById( 'perfmail-offer' ), {} );
+	} );
+
 	const form = document.getElementById( 'perfmail-list' );
 	if ( ! form ) {
 		return;
