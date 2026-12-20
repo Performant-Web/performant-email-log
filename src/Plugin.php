@@ -28,6 +28,10 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		add_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
+		add_action( 'wp_initialize_site', array( Lifecycle::class, 'on_new_site' ), 200 );
+		add_filter( 'wpmu_drop_tables', array( Lifecycle::class, 'drop_tables' ) );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
