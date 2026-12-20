@@ -40,6 +40,10 @@ final class Plugin {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		Privacy::register();
 
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'performant-email-log', Cli::class );
+		}
+
 		if ( is_admin() ) {
 			add_action( 'admin_menu', array( Admin\Screen::class, 'register' ) );
 			add_action( 'admin_enqueue_scripts', array( Admin\Screen::class, 'enqueue' ) );

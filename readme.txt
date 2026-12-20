@@ -46,6 +46,7 @@ An address is invalid, was rejected, or no recipient was given ("Invalid address
 
 = 0.1.0 =
 * In development.
+* WP-CLI: `wp performant-email-log list` (filters, `--limit`, `--format=table|json|csv`), `test <address>`, `prune [--days=<n>] [--all]` and `status`. Exit codes: 0 finished, 1 stopped on an error, 2 a value refused.
 * Failure alert by email, off until you switch it on ("Email me when an email fails" on the Settings tab, with the address to send it to): while it is on, failed emails send one plain-text alert to the address you set, at most one an hour, listing the 10 newest failures with their cause, and never naming a recipient. A failed alert is shown, never alerted about. Deactivating stops a scheduled alert. When the alert itself can't be sent, the status header says so; switching the alert off clears that note.
 * A card at the top of the Log tab, shown until you answer it, offers "Keep message content" and the failure alert, both unticked: Save or No thanks.
 * Send again: a logged email whose message content was stored whole, with no attachments and 50 recipients at most, can be sent once more to the same To, Cc and Bcc recipients, after a confirmation that names every address. The new email is logged as "Sent again" with a link to the original; when an email can't be sent again, its view says why.
