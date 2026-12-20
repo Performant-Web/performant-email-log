@@ -10,6 +10,7 @@ namespace Performant\EmailLog;
 use Performant\EmailLog\Admin\Screen;
 use Performant\EmailLog\Core\Jobs;
 use Performant\EmailLog\Jobs\CleanupJob;
+use Performant\EmailLog\Jobs\PurgeJob;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -57,6 +58,22 @@ final class Rest {
 				'permission_callback' => array( self::class, 'can' ),
 			)
 		);
+		$routes = array(
+			'/purge'       => array( WP_REST_Server::CREATABLE, 'purge' ),
+			'/jobs/cancel' => array( WP_REST_Server::CREATABLE, 'cancel' ),
+			'/status'      => array( WP_REST_Server::READABLE, 'status' ),
+		);
+		foreach ( $routes as $route => $route_args ) {
+			register_rest_route(
+				self::NAMESPACE,
+				$route,
+				array(
+					'methods'             => $route_args[0],
+					'callback'            => array( self::class, $route_args[1] ),
+					'permission_callback' => array( self::class, 'can' ),
+				)
+			);
+		}
 	}
 
 	/**
@@ -127,5 +144,61 @@ final class Rest {
 			Jobs::start( CleanupJob::NAME );
 		}
 		return new WP_REST_Response( Screen::settings(), 200 );
+	}
+
+	/**
+	 * POST /purge with `what` (bodies or all): starts a PurgeJob (SPEC §8 F8).
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function purge( WP_REST_Request $request ) {
+		$what = $request->get_param( 'what' );
+		if ( ! is_string( $what ) || ! isset( PurgeJob::NAMES[ $what ] ) ) {
+			return new WP_Error(
+				'perfmail_bad_value',
+				__( 'Choose bodies or all.', 'performant-email-log' ),
+				array(
+					'status' => 400,
+					'field'  => 'what',
+				)
+			);
+		}
+		$total = PurgeJob::start( $what );
+		if ( null === $total ) {
+			return new WP_Error( 'perfmail_busy', __( 'A deletion is already running. Wait for it to finish, or cancel it.', 'performant-email-log' ), array( 'status' => 409 ) );
+		}
+		return new WP_REST_Response(
+			array(
+				'started' => $what,
+				'total'   => $total,
+			),
+			202
+		);
+	}
+
+	/**
+	 * POST /jobs/cancel: stops a running PurgeJob after its current batch; 200 even when none runs.
+	 */
+	public static function cancel(): WP_REST_Response {
+		return new WP_REST_Response( array( 'cancelled' => PurgeJob::cancel() ), 200 );
+	}
+
+	/**
+	 * GET /status: the status header's main line, the 24-hour counts and a purge's progress.
+	 */
+	public static function status(): WP_REST_Response {
+		$line = Status::main_line();
+		return new WP_REST_Response(
+			array(
+				'colour' => $line['colour'],
+				'text'   => $line['text'],
+				'link'   => $line['link'],
+				'notes'  => array(),
+				'counts' => Log::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ),
+				'job'    => PurgeJob::progress(),
+			),
+			200
+		);
 	}
 }

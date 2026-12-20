@@ -126,6 +126,54 @@ final class Log {
 	}
 
 	/**
+	 * How many rows hold message content (body_state stored or cut).
+	 */
+	public static function count_content(): int {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, on the Settings tab and at a purge's start.
+		$count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE body_state IN ('stored','cut')", Lifecycle::table() ) );
+		self::finish( $state );
+
+		return (int) $count;
+	}
+
+	/**
+	 * Remove the content of up to $limit rows that hold some, oldest first (SPEC §8 F8).
+	 *
+	 * @param int $limit Rows at most.
+	 * @return int How many rows were changed.
+	 */
+	public static function remove_content( int $limit ): int {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, 500 rows a batch (SPEC §10).
+		$done = $wpdb->query( $wpdb->prepare( "UPDATE %i SET body = NULL, headers = NULL, body_state = 'removed' WHERE body_state IN ('stored','cut') ORDER BY id LIMIT %d", Lifecycle::table(), $limit ) );
+		self::finish( $state );
+
+		return false === $done ? 0 : (int) $done;
+	}
+
+	/**
+	 * Delete up to $limit rows, oldest first (SPEC §8 F8, Empty the log).
+	 *
+	 * @param int $limit Rows at most.
+	 * @return int How many rows were removed.
+	 */
+	public static function delete_batch( int $limit ): int {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; the primary key covers it.
+		$done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i ORDER BY id LIMIT %d', Lifecycle::table(), $limit ) );
+		self::finish( $state );
+
+		return false === $done ? 0 : (int) $done;
+	}
+
+	/**
 	 * Save a result on a row: one UPDATE, with only the keys a result may set.
 	 *
 	 * @param int                  $id     Row id.

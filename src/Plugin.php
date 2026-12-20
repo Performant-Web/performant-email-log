@@ -33,6 +33,7 @@ final class Plugin {
 		add_filter( 'wpmu_drop_tables', array( Lifecycle::class, 'drop_tables' ) );
 
 		Jobs\CleanupJob::register();
+		Jobs\PurgeJob::register();
 
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 
