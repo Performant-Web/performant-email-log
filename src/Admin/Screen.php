@@ -21,6 +21,9 @@ final class Screen {
 
 	public const SETTINGS_OPTION = 'perfmail_settings';
 
+	/** Keep the log and settings on uninstall (SPEC §9, §14): its own option, autoload off. */
+	public const KEEP_OPTION = 'perfmail_keep_data';
+
 	/** The choices for how long the log keeps a row (SPEC §8 F8, F10). */
 	public const RETENTION_DAYS = array( 7, 30, 90, 365 );
 
@@ -85,6 +88,13 @@ final class Screen {
 	}
 
 	/**
+	 * Whether uninstall keeps the log and settings.
+	 */
+	public static function keep_data(): bool {
+		return (bool) get_option( self::KEEP_OPTION, false );
+	}
+
+	/**
 	 * The screen's address, with a tab.
 	 *
 	 * @param string $tab log or settings.
@@ -110,7 +120,9 @@ final class Screen {
 
 		echo '<div class="wrap"><h1>' . esc_html__( 'Email Log', 'performant-email-log' ) . '</h1>';
 		$error = Lifecycle::ensure_site() ?? Lifecycle::ensure_table();
-		echo Status::header( $error ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside Status.
+		Status::prime_options();
+		$notes = null === $error ? Status::notes() : array();
+		echo Status::header( $error, $notes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside Status.
 		self::tabs( $tab );
 		if ( 'settings' === $tab ) {
 			self::settings_tab();
@@ -121,6 +133,7 @@ final class Screen {
 		} else {
 			self::log_tab( $error );
 		}
+		self::foot( $notes );
 		echo '</div>';
 	}
 
@@ -292,5 +305,27 @@ final class Screen {
 		if ( 0 === $rows ) {
 			echo '<p class="description">' . esc_html( $none ) . '</p>';
 		}
+	}
+
+	/**
+	 * The foot of both tabs (SPEC §8 F10): the Keep switch and the Copy diagnostics block. log.js saves the switch and copies
+	 * the block; without JavaScript the block can still be selected.
+	 *
+	 * @param array<int, array{key: string, text: string}> $notes The header's notes.
+	 */
+	private static function foot( array $notes ): void {
+		$block = Status::diagnostics( $notes ); // First: it reads the Keep option with the others in one query.
+		echo '<div class="perfmail-foot"><hr>';
+		printf(
+			'<p><label><input type="checkbox" id="perfmail-keep-data" name="keep_data" value="1" aria-describedby="perfmail-keep-data-note"%s> %s</label></p>',
+			checked( self::keep_data(), true, false ),
+			esc_html__( 'Keep the log and settings when the plugin is deleted', 'performant-email-log' )
+		);
+		echo '<p class="description" id="perfmail-keep-data-note">' . esc_html__( 'The log is then no longer emptied automatically', 'performant-email-log' ) . '</p>';
+		echo '<div id="perfmail-keep-data-result" aria-live="polite"></div>';
+		echo '<h2><label for="perfmail-diagnostics">' . esc_html__( 'Copy diagnostics', 'performant-email-log' ) . '</label></h2>';
+		echo '<textarea id="perfmail-diagnostics" class="large-text code" rows="12" readonly>' . esc_textarea( $block ) . '</textarea>';
+		echo '<p><button type="button" class="button" id="perfmail-copy-diagnostics" hidden>' . esc_html__( 'Copy', 'performant-email-log' ) . '</button> ';
+		echo '<span id="perfmail-copy-result" aria-live="polite"></span></p></div>';
 	}
 }

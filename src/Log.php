@@ -385,6 +385,37 @@ final class Log {
 	}
 
 	/**
+	 * For the diagnostics block (SPEC §8 F10), in one query: the rows in the table, the newest row's mailer, and how many
+	 * rows of each result and cause were created at or after a time, leaving out the alert email's own rows.
+	 *
+	 * @param string $utc Y-m-d H:i:s in UTC.
+	 * @return array{rows: int, mailer: string, recent: array<string, array<string, int>>} `recent`: result, then cause
+	 *                                                                                      ('' for none), to a count.
+	 */
+	public static function counts_by_cause_since( string $utc ): array {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, capped at Log::cap() rows (SPEC §10).
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT status, cause, COUNT(*) AS n, SUM( created >= %s AND origin <> 'alert' ) AS recent, (SELECT mailer FROM %i ORDER BY id DESC LIMIT 1) AS mailer FROM %i GROUP BY status, cause", $utc, Lifecycle::table(), Lifecycle::table() ), ARRAY_A );
+		self::finish( $state );
+
+		$counts = array(
+			'rows'   => 0,
+			'mailer' => '',
+			'recent' => array(),
+		);
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$counts['rows']  += (int) $row['n'];
+			$counts['mailer'] = (string) $row['mailer'];
+			if ( (int) $row['recent'] > 0 ) {
+				$counts['recent'][ (string) $row['status'] ][ (string) $row['cause'] ] = (int) $row['recent'];
+			}
+		}
+		return $counts;
+	}
+
+	/**
 	 * The newest failure at or after a time, leaving out the alert email's own rows (SPEC §8 F10's red line).
 	 *
 	 * @param string $utc Y-m-d H:i:s in UTC.

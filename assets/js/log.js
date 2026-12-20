@@ -234,6 +234,55 @@
 		answerCard( document.getElementById( 'perfmail-offer' ), {} );
 	} );
 
+	// The foot of both tabs (SPEC §8 F10): the Keep switch saves at once; Copy puts the diagnostics block on the clipboard.
+	const keep = document.getElementById( 'perfmail-keep-data' );
+	if ( keep ) {
+		keep.addEventListener( 'change', function () {
+			const result = document.getElementById(
+				'perfmail-keep-data-result'
+			);
+			wp.apiFetch( {
+				path: '/performant-email-log/v1/settings',
+				method: 'POST',
+				data: { keep_data: keep.checked },
+			} )
+				.then( function () {
+					result.textContent = __( 'Saved.', 'performant-email-log' );
+				} )
+				.catch( function ( error ) {
+					keep.checked = ! keep.checked;
+					result.textContent =
+						error && error.message
+							? error.message
+							: __( 'Not saved.', 'performant-email-log' );
+				} );
+		} );
+	}
+
+	const copy = document.getElementById( 'perfmail-copy-diagnostics' );
+	if ( copy && window.navigator.clipboard ) {
+		copy.hidden = false;
+		copy.addEventListener( 'click', function () {
+			const result = document.getElementById( 'perfmail-copy-result' );
+			window.navigator.clipboard
+				.writeText(
+					document.getElementById( 'perfmail-diagnostics' ).value
+				)
+				.then( function () {
+					result.textContent = __(
+						'Copied.',
+						'performant-email-log'
+					);
+				} )
+				.catch( function () {
+					result.textContent = __(
+						'Select the text and copy it.',
+						'performant-email-log'
+					);
+				} );
+		} );
+	}
+
 	const form = document.getElementById( 'perfmail-list' );
 	if ( ! form ) {
 		return;

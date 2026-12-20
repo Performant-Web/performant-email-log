@@ -8,6 +8,7 @@
 namespace Performant\EmailLog\Tests;
 
 use Performant\EmailLog\Admin\Screen;
+use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Core\Jobs;
 use Performant\EmailLog\Lifecycle;
 use WP_REST_Request;
@@ -265,5 +266,62 @@ class SettingsRestTest extends WP_UnitTestCase {
 			'logged out' => array( false, 401 ),
 			'subscriber' => array( true, 403 ),
 		);
+	}
+
+	public function test_keep_data_true_sets_its_own_option_with_autoload_off(): void {
+		global $wpdb;
+		delete_option( 'perfmail_keep_data' );
+
+		$response = $this->save( array( 'keep_data' => true ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $response->get_data()['keep_data'] );
+		$this->assertSame( 1, (int) get_option( 'perfmail_keep_data' ) );
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", 'perfmail_keep_data' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertContains( $autoload, array( 'off', 'no' ) );
+		$this->assertArrayNotHasKey( 'keep_data', (array) get_option( 'perfmail_settings', array() ) );
+
+		$this->save( array( 'keep_data' => false ) );
+		$this->assertSame( 0, (int) get_option( 'perfmail_keep_data' ) );
+		delete_option( 'perfmail_keep_data' );
+	}
+
+	public function test_keep_data_not_a_boolean_answers_400_naming_it(): void {
+		delete_option( 'perfmail_keep_data' );
+
+		$response = $this->save( array( 'keep_data' => 'yes' ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfmail_bad_value', $response->get_data()['code'] );
+		$this->assertSame( 'keep_data', $response->get_data()['data']['field'] );
+		$this->assertFalse( get_option( 'perfmail_keep_data', false ) );
+	}
+
+	public function test_uninstall_after_keep_data_keeps_the_table_settings_and_event_log(): void {
+		global $wpdb;
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		delete_option( 'perfmail_db_version' );
+		Lifecycle::activate( false );
+		Events::record( 'cleanup', array( 'expired' => 1 ) );
+		update_option( 'perfmail_state', array( 'cleanup_last' => 1 ) );
+		$this->save(
+			array(
+				'retention_days' => 90,
+				'keep_data'      => true,
+			)
+		);
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( Lifecycle::table(), $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', Lifecycle::table() ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 90, Screen::settings()['retention_days'] );
+		$this->assertNotEmpty( Events::recent() );
+		foreach ( array( 'perfmail_state', 'perfmail_db_version', 'perfmail_keep_data', Jobs::STATE_OPTION ) as $name ) {
+			$this->assertFalse( get_option( $name, false ), $name );
+		}
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		Events::uninstall();
 	}
 }

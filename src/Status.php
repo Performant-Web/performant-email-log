@@ -1,6 +1,6 @@
 <?php
 /**
- * The status header: the main line above the tabs (SPEC §8 F10).
+ * The status header: the main line above the tabs, and the Copy diagnostics block (SPEC §8 F10).
  *
  * @package Performant\EmailLog
  */
@@ -8,6 +8,9 @@
 namespace Performant\EmailLog;
 
 use Performant\EmailLog\Admin\Screen;
+use Performant\EmailLog\Core\Events;
+use Performant\EmailLog\Core\Jobs;
+use Performant\EmailLog\Jobs\CleanupJob;
 
 /**
  * Colour and text of the first matching line of F10's table, from the last 24 hours of the log.
@@ -82,11 +85,12 @@ final class Status {
 	/**
 	 * The header as escaped HTML: a native inline notice with the colour also said in words.
 	 *
-	 * @param string|null $table_error The database error when the table could not be created.
+	 * @param string|null                                       $table_error The database error when the table could not be created.
+	 * @param array<int, array{key: string, text: string}>|null $notes       The notes, when already read; null reads them.
 	 */
-	public static function header( ?string $table_error = null ): string {
+	public static function header( ?string $table_error = null, ?array $notes = null ): string {
 		$line           = self::main_line( $table_error );
-		$notes          = null === $table_error ? self::notes() : array();
+		$notes          = null === $table_error ? ( $notes ?? self::notes() ) : array();
 		$line['colour'] = self::colour_with_notes( $line['colour'], $notes );
 		$classes        = array(
 			'red'   => array( 'notice-error', __( 'Status: failing', 'performant-email-log' ) ),
@@ -222,6 +226,243 @@ final class Status {
 			}
 		}
 		return basename( $file );
+	}
+
+	/**
+	 * The Copy diagnostics block (SPEC §8 F10, CORE C8): plain text, one fact a line. Must never 8: it holds no address,
+	 * subject, message text or error text.
+	 *
+	 * @param array<int, array{key: string, text: string}>|null $notes The header's notes, when already read; null reads them.
+	 */
+	public static function diagnostics( ?array $notes = null ): string {
+		$lines = array( 'Performant Email Log' );
+		foreach ( self::facts( $notes ) as $fact ) {
+			$lines[] = $fact['label'] . ': ' . $fact['value'];
+		}
+		return implode( "\n", $lines ) . "\n";
+	}
+
+	/**
+	 * Our section of Site Health → Info (debug_information), with the block's facts.
+	 *
+	 * @param array<string, mixed> $info The sections so far.
+	 * @return array<string, mixed>
+	 */
+	public static function site_health_info( array $info ): array {
+		$info['performant-email-log'] = array(
+			'label'  => __( 'Performant Email Log', 'performant-email-log' ),
+			'fields' => self::facts( null ),
+		);
+		return $info;
+	}
+
+	/**
+	 * The diagnostics facts: at most five queries of ours (SPEC §10); on our screen, two more within the Log tab's eight.
+	 *
+	 * @param array<int, array{key: string, text: string}>|null $notes The header's notes, when already read; null reads them.
+	 * @return array<string, array{label: string, value: string}>
+	 */
+	private static function facts( ?array $notes ): array {
+		global $wpdb;
+		self::prime_options();
+		$size     = Log::counts_by_cause_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		$by_cause = $size['recent'];
+		$settings = Screen::settings();
+		$state    = get_option( 'perfmail_state', array() );
+		$cleanup  = is_array( $state ) ? (int) ( $state['cleanup_last'] ?? 0 ) : 0;
+		$job      = Jobs::status( CleanupJob::NAME );
+		$colour   = self::colour_with_notes( self::line_key( $size['rows'], $by_cause )[0], $notes ?? self::notes() );
+		$home     = (string) wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$theme    = self::theme();
+		$facts    = array(
+			'version'     => array( __( 'Plugin version', 'performant-email-log' ), PERFMAIL_VERSION ),
+			'site'        => array( __( 'Site', 'performant-email-log' ), $home ),
+			'wordpress'   => array( __( 'WordPress', 'performant-email-log' ), get_bloginfo( 'version' ) ),
+			'php'         => array( __( 'PHP', 'performant-email-log' ), PHP_VERSION ),
+			'database'    => array( __( 'Database', 'performant-email-log' ), (string) $wpdb->db_server_info() ),
+			'web_server'  => array( __( 'Web server', 'performant-email-log' ), isset( $_SERVER['SERVER_SOFTWARE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) ) : '' ),
+			'theme'       => array( __( 'Theme', 'performant-email-log' ), $theme->get( 'Name' ) . ' ' . $theme->get( 'Version' ) ),
+			'plugins'     => array( __( 'Active plugins', 'performant-email-log' ), self::active_plugins() ),
+			'rows'        => array( __( 'Rows in the log', 'performant-email-log' ), (string) $size['rows'] ),
+			'results_24h' => array( __( 'Results, last 24 hours', 'performant-email-log' ), self::pairs( self::results( $by_cause ) ) ),
+			'causes_24h'  => array( __( 'Causes, last 24 hours', 'performant-email-log' ), self::pairs( self::causes( $by_cause ) ) ),
+			'content'     => array( __( 'Keep message content', 'performant-email-log' ), empty( $settings['store_bodies'] ) ? 'off' : 'on' ),
+			'alert'       => array( __( 'Email me when an email fails', 'performant-email-log' ), empty( $settings['alert_email'] ) ? 'off' : 'on' ),
+			'retention'   => array( __( 'Retention (days)', 'performant-email-log' ), (string) $settings['retention_days'] ),
+			'cap'         => array( __( 'Most rows kept', 'performant-email-log' ), (string) Log::cap() ),
+			'mailer'      => array( __( "Newest row's mailer", 'performant-email-log' ), '' === $size['mailer'] ? '-' : $size['mailer'] ),
+			'wp_mail'     => array( __( 'wp_mail() defined by', 'performant-email-log' ), self::mail_function_owner() ),
+			'cleanup'     => array( __( 'Last cleanup (UTC)', 'performant-email-log' ), $cleanup > 0 ? gmdate( 'Y-m-d H:i:s', $cleanup ) : 'never' ),
+			'jobs'        => array( __( 'Jobs', 'performant-email-log' ), self::job_text( $job ) ),
+			'status'      => array( __( 'Status', 'performant-email-log' ), $colour . ' ' . self::line_key( $size['rows'], $by_cause )[1] ),
+			'events'      => array( __( 'Event log (newest 20)', 'performant-email-log' ), self::events_text() ),
+		);
+		return array_map(
+			static function ( array $fact ): array {
+				return array(
+					'label' => $fact[0],
+					'value' => $fact[1],
+				);
+			},
+			$facts
+		);
+	}
+
+	/**
+	 * Read in one query the options the header and the diagnostics need that WordPress does not autoload.
+	 */
+	public static function prime_options(): void {
+		wp_prime_option_caches( array( 'perfmail_state', Events::OPTION, Jobs::STATE_OPTION, Jobs::LOCK_PREFIX . CleanupJob::NAME, Screen::KEEP_OPTION ) );
+	}
+
+	/**
+	 * The main line's colour and key from the diagnostics counts, without another query.
+	 *
+	 * @param int                               $rows     Rows in the table.
+	 * @param array<string, array<string, int>> $by_cause Counts by result and cause.
+	 * @return array{0: string, 1: string}
+	 */
+	private static function line_key( int $rows, array $by_cause ): array {
+		$counts = self::results( $by_cause );
+		if ( $counts['failed'] > 0 ) {
+			return 0 === $counts['sent'] ? array( 'red', 'all_failed' ) : array( 'amber', 'some_failed' );
+		}
+		if ( $counts['unknown'] > 0 && 0 === $counts['sent'] ) {
+			return array( 'amber', 'no_result' );
+		}
+		if ( $counts['sent'] > 0 ) {
+			return array( 'green', 'sent' );
+		}
+		return array( 'grey', $rows > 0 ? 'none_sent' : 'empty' );
+	}
+
+	/**
+	 * Counts by result.
+	 *
+	 * @param array<string, array<string, int>> $by_cause Counts by result and cause.
+	 * @return array{sent: int, failed: int, unknown: int}
+	 */
+	private static function results( array $by_cause ): array {
+		$counts = array(
+			'sent'    => 0,
+			'failed'  => 0,
+			'unknown' => 0,
+		);
+		foreach ( array_keys( $counts ) as $status ) {
+			$counts[ $status ] = (int) array_sum( $by_cause[ $status ] ?? array() );
+		}
+		return $counts;
+	}
+
+	/**
+	 * Counts by cause key; only known cause keys, so no free text can pass.
+	 *
+	 * @param array<string, array<string, int>> $by_cause Counts by result and cause.
+	 * @return array<string, int>
+	 */
+	private static function causes( array $by_cause ): array {
+		$counts = array();
+		foreach ( $by_cause as $causes ) {
+			foreach ( $causes as $cause => $n ) {
+				if ( '' !== $cause && 1 === preg_match( '/^[a-z0-9_]+$/', (string) $cause ) ) {
+					$counts[ $cause ] = ( $counts[ $cause ] ?? 0 ) + $n;
+				}
+			}
+		}
+		return $counts;
+	}
+
+	/**
+	 * "a=1, b=2", or "none".
+	 *
+	 * @param array<string, int|string> $pairs Keys and values.
+	 */
+	private static function pairs( array $pairs ): string {
+		$parts = array();
+		foreach ( $pairs as $key => $value ) {
+			$parts[] = $key . '=' . $value;
+		}
+		return $parts ? implode( ', ', $parts ) : 'none';
+	}
+
+	/**
+	 * Active plugins as "Name version", from the headers WordPress caches.
+	 */
+	private static function active_plugins(): string {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$all   = get_plugins();
+		$names = array();
+		foreach ( (array) get_option( 'active_plugins', array() ) as $file ) {
+			if ( isset( $all[ $file ] ) ) {
+				$names[] = $all[ $file ]['Name'] . ' ' . $all[ $file ]['Version'];
+			}
+		}
+		return $names ? implode( ', ', $names ) : 'none';
+	}
+
+	/**
+	 * The active theme, found in the registered theme folders: that skips WordPress's theme-roots lookup, a query of its own
+	 * (a network one on multisite).
+	 */
+	private static function theme(): \WP_Theme {
+		global $wp_theme_directories;
+		foreach ( (array) $wp_theme_directories as $root ) {
+			if ( is_dir( trailingslashit( (string) $root ) . get_stylesheet() ) ) {
+				return wp_get_theme( get_stylesheet(), (string) $root );
+			}
+		}
+		return wp_get_theme();
+	}
+
+	/**
+	 * "WordPress" when wp_mail() is WordPress's own, else the folder (or file) of what defines it.
+	 */
+	private static function mail_function_owner(): string {
+		$file = self::mail_function_file();
+		if ( null === $file ) {
+			return 'unknown';
+		}
+		$file = wp_normalize_path( $file );
+		if ( wp_normalize_path( ABSPATH . 'wp-includes/pluggable.php' ) === $file ) {
+			return 'WordPress';
+		}
+		$content = trailingslashit( wp_normalize_path( WP_CONTENT_DIR ) );
+		if ( ! str_starts_with( $file, $content ) ) {
+			return basename( $file );
+		}
+		$parts = explode( '/', substr( $file, strlen( $content ) ) );
+		return implode( '/', array_slice( $parts, 0, 2 ) );
+	}
+
+	/**
+	 * The CleanupJob's runner and state from Jobs::status(); never its error text.
+	 *
+	 * @param array<string, mixed> $job Jobs::status().
+	 */
+	private static function job_text( array $job ): string {
+		$text  = 'runner=' . $job['runner'];
+		$text .= ', next=' . ( null === $job['scheduled'] ? 'none' : gmdate( 'Y-m-d H:i:s', (int) $job['scheduled'] ) );
+		$text .= ', running=' . ( $job['running'] ? 'yes' : 'no' );
+		$text .= ', last_run=' . ( empty( $job['last_run'] ) ? 'never' : gmdate( 'Y-m-d H:i:s', (int) $job['last_run'] ) );
+		return $text . ', last_error=' . ( empty( $job['last_error'] ) ? 'none' : 'yes' );
+	}
+
+	/**
+	 * The newest 20 event-log entries: time, kind, type and numeric data only.
+	 */
+	private static function events_text(): string {
+		$lines = array();
+		foreach ( Events::recent( 20 ) as $entry ) {
+			$data = array_filter( (array) $entry['data'], 'is_numeric' );
+			$line = gmdate( 'Y-m-d H:i:s', (int) $entry['time'] ) . ' ' . $entry['kind'] . ' ' . sanitize_key( (string) $entry['type'] );
+			if ( $data ) {
+				$line .= ' ' . self::pairs( array_map( 'intval', $data ) );
+			}
+			$lines[] = $line;
+		}
+		return $lines ? "\n  " . implode( "\n  ", $lines ) : 'none';
 	}
 
 	/**

@@ -137,16 +137,24 @@ final class Rest {
 
 	/**
 	 * POST /settings: save the settings sent; unknown keys are ignored. A lowered retention_days starts the CleanupJob at once
-	 * (SPEC §8 F8); switching the alert on or off updates its state (SPEC §8 F7).
+	 * (SPEC §8 F8); switching the alert on or off updates its state (SPEC §8 F7); keep_data sets perfmail_keep_data (SPEC §14).
 	 *
 	 * @param WP_REST_Request $request The request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function save_settings( WP_REST_Request $request ) {
-		$old = Screen::settings();
-		$new = self::read_settings( $request, $old );
+		$old  = Screen::settings();
+		$new  = self::read_settings( $request, $old );
+		$keep = $request->get_param( 'keep_data' );
 		if ( is_wp_error( $new ) ) {
 			return $new;
+		}
+		if ( null !== $keep && ! is_bool( $keep ) ) {
+			return self::refused( 'perfmail_bad_value', __( 'Send true or false.', 'performant-email-log' ), 'keep_data' );
+		}
+		if ( null !== $keep ) {
+			// Its own option, autoload off: only uninstall reads it (SPEC §9, §14).
+			update_option( Screen::KEEP_OPTION, $keep ? 1 : 0, false );
 		}
 		update_option( Screen::SETTINGS_OPTION, $new, true );
 		if ( $new['retention_days'] < $old['retention_days'] ) {
@@ -157,7 +165,7 @@ final class Rest {
 		} elseif ( ! $new['alert_email'] && $old['alert_email'] ) {
 			Alerts::switched_off();
 		}
-		return new WP_REST_Response( Screen::settings(), 200 );
+		return new WP_REST_Response( Screen::settings() + array( 'keep_data' => Screen::keep_data() ), 200 );
 	}
 
 	/**
