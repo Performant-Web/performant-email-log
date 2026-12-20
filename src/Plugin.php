@@ -32,8 +32,11 @@ final class Plugin {
 		add_action( 'wp_initialize_site', array( Lifecycle::class, 'on_new_site' ), 200 );
 		add_filter( 'wpmu_drop_tables', array( Lifecycle::class, 'drop_tables' ) );
 
+		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+
 		if ( is_admin() ) {
 			add_action( 'admin_menu', array( Admin\Screen::class, 'register' ) );
+			add_action( 'admin_enqueue_scripts', array( Admin\Screen::class, 'enqueue' ) );
 		}
 
 		/**

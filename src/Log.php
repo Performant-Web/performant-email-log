@@ -120,6 +120,27 @@ final class Log {
 	}
 
 	/**
+	 * Delete rows by id, content and all; ids that don't exist are ignored.
+	 *
+	 * @param int[] $ids Row ids.
+	 * @return int How many rows were removed.
+	 */
+	public static function delete( array $ids ): int {
+		global $wpdb;
+
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
+		if ( ! $ids ) {
+			return 0;
+		}
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table; one placeholder per integer id.
+		$done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( array( Lifecycle::table() ), $ids ) ) );
+		self::finish( $state );
+
+		return false === $done ? 0 : (int) $done;
+	}
+
+	/**
 	 * One page of the list, newest first. Never selects body or headers (SPEC §9).
 	 *
 	 * @param array<string, string> $filters status, from, to (Y-m-d) and s.

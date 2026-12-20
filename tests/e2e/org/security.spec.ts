@@ -8,7 +8,12 @@ import { setPluginStatus } from '../utils/main-flow';
 // refusals: anonymous, a subscriber with their own valid nonce, and the administrator with a missing
 // or wrong one. tests/e2e/fixtures/security-probe.php lists our hooks and routes, and gives a user's
 // own nonce for an action (`nonce_for`).
-const REST: string[] = [];
+const REST: string[] = [ '/performant-email-log/v1', '/performant-email-log/v1/emails/(?P<id>\\d+)', '/performant-email-log/v1/emails/delete' ];
+// The first entry is the namespace index WordPress adds itself (public, lists routes only).
+const DELETE_ROUTES = [
+	[ 'DELETE', '/performant-email-log/v1/emails/999999', undefined ],
+	[ 'POST', '/performant-email-log/v1/emails/delete', { ids: [ 999999 ] } ],
+] as const;
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [];
 
@@ -30,4 +35,19 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
 	} );
+
+	for ( const [ method, route, data ] of DELETE_ROUTES ) {
+		test( `${ method } ${ route } refuses anonymous users and a missing or wrong nonce`, async ( { page, playwright, baseURL } ) => {
+			const url = `${ baseURL }/?rest_route=${ route }`;
+			const anonymous = await playwright.request.newContext();
+			expect( ( await anonymous.fetch( url, { method, data } ) ).status(), 'anonymous' ).toBe( 401 );
+			await anonymous.dispose();
+
+			// Logged in as the administrator, with no nonce and with a wrong one.
+			// Without a nonce WordPress treats the cookie as no login at all: 401.
+			expect( ( await page.request.fetch( url, { method, data } ) ).status(), 'no nonce' ).toBe( 401 );
+			const wrong = await page.request.fetch( url, { method, data, headers: { 'X-WP-Nonce': 'wrong' } } );
+			expect( wrong.status(), 'wrong nonce' ).toBe( 403 );
+		} );
+	}
 } );
