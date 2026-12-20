@@ -8,6 +8,7 @@
 namespace Performant\EmailLog\Tests;
 
 use Performant\EmailLog\Cli;
+use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Log;
 
 /**
@@ -130,6 +131,24 @@ class CliTest extends CleanupTestCase {
 		$this->assertSame( 0, $this->run_cli( 'prune', array(), array( 'all' => true ) ) );
 		$this->assertSame( 0, Log::count( array() ) );
 		$this->assertSame( array( 'Deleted 1200 logged emails.' ), $this->lines );
+	}
+
+	public function test_prune_all_on_empty_log_records_no_event(): void {
+		$before = count( Events::recent( 1000 ) );
+		$this->assertSame( 0, $this->run_cli( 'prune', array(), array( 'all' => true ) ) );
+		$this->assertSame( array( 'Deleted 0 logged emails.' ), $this->lines );
+		$this->assertCount( $before, Events::recent( 1000 ) );
+	}
+
+	public function test_prune_all_records_one_cleanup_event(): void {
+		$this->log( 3 );
+		$before = count( Events::recent( 1000 ) );
+		$this->assertSame( 0, $this->run_cli( 'prune', array(), array( 'all' => true ) ) );
+		$recent = Events::recent( 1000 );
+		$this->assertCount( $before + 1, $recent );
+		$this->assertSame( 'cleanup', $recent[0]['type'] );
+		$this->assertSame( 3, $recent[0]['data']['expired'] );
+		$this->assertSame( 0, $recent[0]['data']['over_cap'] );
 	}
 
 	public function test_status_prints_colour_and_main_line_on_red(): void {
