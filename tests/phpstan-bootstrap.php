@@ -45,3 +45,38 @@ if ( ! function_exists( 'as_schedule_single_action' ) ) {
 		return array();
 	}
 }
+
+// WP-CLI's class, used only when it is loaded (src/Cli.php).
+if ( ! class_exists( 'WP_CLI' ) ) {
+	/**
+	 * Stub.
+	 */
+	class WP_CLI { // phpcs:ignore Generic.Classes.OpeningBraceSameLine,PEAR.NamingConventions.ValidClassName,Squiz.Classes.ValidClassName
+		/**
+		 * Stub.
+		 *
+		 * @param string $name Command.
+		 * @param mixed  $callable Class or callable.
+		 */
+		public static function add_command( string $name, $callable ): bool {
+			return true;
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @param string $text Line.
+		 */
+		public static function line( string $text = '' ): void {
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @param string $message Message.
+		 * @param int    $code    Exit code.
+		 */
+		public static function error( string $message, int $code = 1 ): void {
+		}
+	}
+}
