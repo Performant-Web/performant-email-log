@@ -7,6 +7,8 @@
 
 namespace Performant\EmailLog\Tests;
 
+use Performant\EmailLog\Core\Events;
+use Performant\EmailLog\Core\Jobs;
 use Performant\EmailLog\Lifecycle;
 use WP_UnitTestCase;
 
@@ -139,6 +141,54 @@ class LifecycleTest extends WP_UnitTestCase {
 			$this->assertFalse( get_option( $name, false ), $name );
 		}
 		delete_option( 'perfmail_settings' );
+	}
+
+	private function job_events(): array {
+		$found = array();
+		foreach ( (array) _get_cron_array() as $events ) {
+			foreach ( array_keys( (array) $events ) as $hook ) {
+				if ( str_starts_with( (string) $hook, 'perfmail_job_' ) ) {
+					$found[] = $hook;
+				}
+			}
+		}
+		return $found;
+	}
+
+	public function test_deactivation_leaves_no_job_event() {
+		Jobs::use_runner( 'wp-cron' );
+		Jobs::register( 'lifecycle', array( 'callback' => '__return_false' ) );
+		Jobs::start( 'lifecycle' );
+		Jobs::daily( 'lifecycle' );
+		wp_schedule_single_event( time() + 60, 'perfmail_job_unregistered' );
+		$this->assertNotEmpty( $this->job_events() );
+		Lifecycle::deactivate( false );
+		$this->assertSame( array(), $this->job_events() );
+		Jobs::use_runner( null );
+	}
+
+	public function test_uninstall_removes_job_state_locks_and_events() {
+		update_option( 'perfmail_keep_data', 0 );
+		Jobs::set_progress( 'lifecycle', 1, 2 );
+		add_option( 'perfmail_joblock_lifecycle', time(), '', false );
+		add_option( 'perfmail_joblock_other', time(), '', false );
+		Events::record( 'cleanup', array( 'rows' => 3 ) );
+		wp_schedule_single_event( time() + 60, 'perfmail_job_lifecycle' );
+		Lifecycle::uninstall();
+		foreach ( array( 'perfmail_jobs', 'perfmail_joblock_lifecycle', 'perfmail_joblock_other', 'perfmail_events' ) as $name ) {
+			$this->assertFalse( get_option( $name, false ), $name );
+		}
+		$this->assertSame( array(), $this->job_events() );
+	}
+
+	public function test_uninstall_with_keep_leaves_the_event_log() {
+		update_option( 'perfmail_keep_data', 1 );
+		Jobs::set_progress( 'lifecycle', 1, 2 );
+		Events::record( 'cleanup', array( 'rows' => 3 ) );
+		Lifecycle::uninstall();
+		$this->assertCount( 1, Events::recent() );
+		$this->assertFalse( get_option( 'perfmail_jobs', false ) );
+		Events::uninstall();
 	}
 
 	public function test_network_activation_and_site_lifecycle() {

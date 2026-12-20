@@ -22,3 +22,4 @@ Performant Email Log is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.

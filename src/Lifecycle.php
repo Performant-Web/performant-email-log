@@ -7,6 +7,9 @@
 
 namespace Performant\EmailLog;
 
+use Performant\EmailLog\Core\Events;
+use Performant\EmailLog\Core\Jobs;
+
 /**
  * Owns the log table's CREATE TABLE statement (SPEC §9) and the options that describe its state.
  */
@@ -122,6 +125,19 @@ final class Lifecycle {
 	}
 
 	/**
+	 * Plugin deactivation: stop every scheduled job (SPEC §14).
+	 *
+	 * @param bool $network_wide Whether deactivated for the whole network.
+	 */
+	public static function deactivate( bool $network_wide ): void {
+		if ( $network_wide && is_multisite() ) {
+			self::each_site( array( Jobs::class, 'unschedule_all' ) );
+			return;
+		}
+		Jobs::unschedule_all();
+	}
+
+	/**
 	 * A new site on a network where the plugin is network-active.
 	 *
 	 * @param \WP_Site $site The new site.
@@ -168,6 +184,14 @@ final class Lifecycle {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table.
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::table() ) );
 			delete_option( 'perfmail_settings' );
+			Events::uninstall();
+		}
+		Jobs::unschedule_all();
+		delete_option( Jobs::STATE_OPTION );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own lock options, one per job name.
+		$locks = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( Jobs::LOCK_PREFIX ) . '%' ) );
+		foreach ( $locks as $lock ) {
+			delete_option( $lock );
 		}
 		delete_option( 'perfmail_db_version' );
 		delete_option( 'perfmail_state' );

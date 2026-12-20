@@ -393,8 +393,8 @@ Indexes: the primary key (the cap's delete, the eraser's and exporter's paging, 
 | Schema version | option `perfmail_db_version` (autoload on; CORE C12) | set on activation | yes |
 | Run state: the last write error and its time, `alert_last_id`, `alert_last_sent`, `alert_due`, `alert_error`, the last `CleanupJob` time | option `perfmail_state` (autoload off) | empty | yes |
 | Keep on uninstall | option `perfmail_keep_data` (autoload off) | off | yes |
-| Job progress | CORE C5 | none | yes |
-| Event log: clean-up counts, purges, alert sends and their result, erasures (counts only) | CORE C6, 30 days, cap 1,000 | empty | yes unless "Keep" |
+| Job progress | CORE C5: option `perfmail_jobs` (autoload off; per job the last run, last error, progress and stop flag) and `perfmail_joblock_<name>` while a run holds its lock (autoload off) | none | yes |
+| Event log: clean-up counts, purges, alert sends and their result, erasures (counts only) | CORE C6: option `perfmail_events` (autoload off), 30 days, cap 1,000 | empty | yes unless "Keep" |
 
 No transient is used. The in-memory list of entries in `Capture` lives for one request only.
 
