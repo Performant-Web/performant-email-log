@@ -108,7 +108,7 @@ final class Message {
 
 		return array(
 			'recipients'   => wp_json_encode( $recipients, self::JSON_FLAGS ),
-			'addresses'    => ' ' . implode( ' ', array_map( static fn( string $a ): string => (string) preg_replace( '/\s+/u', '', $a ), $all ) ) . ' ',
+			'addresses'    => self::addresses_column( $all ),
 			'subject'      => (string) ( $record['subject'] ?? '' ),
 			'attachments'  => $attachments ? wp_json_encode( $attachments, self::JSON_FLAGS ) : null,
 			'from_email'   => $record['from_email'] ?? null,
@@ -116,6 +116,22 @@ final class Message {
 			'source'       => $record['source'] ?? null,
 			'origin'       => $record['origin'] ?? null,
 		);
+	}
+
+	/**
+	 * The `addresses` column: each entry without white space, separated by single spaces, with a space
+	 * on each side. Empty entries are left out; with none left the column is one space, so the
+	 * search can still match on " ".
+	 *
+	 * @param string[] $entries Recipient entries.
+	 * @return string
+	 */
+	private static function addresses_column( array $entries ): string {
+		$compact = array_filter(
+			array_map( static fn( string $a ): string => (string) preg_replace( '/\s+/u', '', $a ), $entries ),
+			static fn( string $a ): bool => '' !== $a
+		);
+		return $compact ? ' ' . implode( ' ', $compact ) . ' ' : ' ';
 	}
 
 	/**
@@ -186,11 +202,11 @@ final class Message {
 	}
 
 	/**
-	 * The value of the first line named $name (case-insensitive), or null.
+	 * The values of every line named $name (case-insensitive), in order; empty when none.
 	 *
 	 * @param string[] $lines Header lines.
 	 * @param string   $name  Header name, lower case.
-	 * @return string[] Values of every matching line.
+	 * @return string[]
 	 */
 	private static function values( array $lines, string $name ): array {
 		$values = array();
@@ -234,7 +250,7 @@ final class Message {
 			return null;
 		}
 		$address = self::address( $values[0] );
-		return '' === $address ? null : $address;
+		return is_email( $address ) ? $address : null;
 	}
 
 	/**

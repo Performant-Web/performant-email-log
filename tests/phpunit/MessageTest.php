@@ -113,6 +113,42 @@ class MessageTest extends WP_UnitTestCase {
 		$this->assertSame( 'text/html', $record['content_type'] );
 	}
 
+	public function test_from_without_an_address_is_null() {
+		foreach ( array( 'From: Shop', 'From: Shop <not-an-email>' ) as $header ) {
+			$this->assertNull( Message::from_args( array( 'headers' => array( $header ) ) )['from_email'], $header );
+		}
+	}
+
+	public function test_from_as_a_bare_address() {
+		$record = Message::from_args( array( 'headers' => array( 'From: shop@lab.test' ) ) );
+		$this->assertSame( 'shop@lab.test', $record['from_email'] );
+	}
+
+	public function test_addresses_with_no_usable_entry_is_one_space() {
+		$record  = Message::from_args( array( 'to' => array( '' ) ) );
+		$columns = Message::columns( $record );
+		$this->assertSame( ' ', $columns['addresses'] );
+		$this->assertStringContainsString( '"to":[""]', $columns['recipients'] );
+	}
+
+	public function test_empty_entries_are_left_out_of_addresses() {
+		$columns = Message::columns( Message::from_args( array( 'to' => array( '', 'ann@lab.test' ) ) ) );
+		$this->assertSame( ' ann@lab.test ', $columns['addresses'] );
+	}
+
+	public function test_json_keeps_slashes_unescaped() {
+		$record  = Message::from_args(
+			array(
+				'to'          => 'a/b@lab.test',
+				'attachments' => 'x/y.pdf',
+			)
+		);
+		$columns = Message::columns( $record );
+		$this->assertStringContainsString( 'a/b@lab.test', $columns['recipients'] );
+		$this->assertStringNotContainsString( '\\/', $columns['recipients'] );
+		$this->assertSame( '["y.pdf"]', $columns['attachments'] );
+	}
+
 	public function test_limit_cuts_a_filtered_record() {
 		$to = array();
 		for ( $i = 1; $i <= 55; $i++ ) {
