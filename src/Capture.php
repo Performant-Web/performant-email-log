@@ -32,6 +32,13 @@ final class Capture {
 	private static ?array $next = null;
 
 	/**
+	 * Whether this request has already stored an error of ours (one write at most).
+	 *
+	 * @var bool
+	 */
+	private static bool $error_stored = false;
+
+	/**
 	 * Listen to the five hooks. Costs no query.
 	 */
 	public static function register(): void {
@@ -58,6 +65,8 @@ final class Capture {
 	public static function reset(): void {
 		self::$entries = array();
 		self::$next    = null;
+
+		self::$error_stored = false;
 	}
 
 	/**
@@ -76,10 +85,15 @@ final class Capture {
 			'settled' => false,
 			'closed'  => false,
 		);
-		if ( is_array( $args ) ) {
-			$entry['subject'] = (string) ( $args['subject'] ?? '' );
-			$entry            = self::log_call( $entry, $args );
+		try {
+			if ( is_array( $args ) ) {
+				$entry['subject'] = (string) ( $args['subject'] ?? '' );
+				$entry            = self::log_call( $entry, $args );
+			}
+		} catch ( \Throwable $e ) {
+			self::record_error( $e );
 		}
+		// Added even after an error, without a row id, so no later result goes to another row.
 		self::$entries[] = $entry;
 		return $args;
 	}
@@ -91,13 +105,27 @@ final class Capture {
 	 * @return mixed The same.
 	 */
 	public static function on_pre_wp_mail( $pre ) {
+		try {
+			self::take_over( $pre );
+		} catch ( \Throwable $e ) {
+			self::record_error( $e );
+		}
+		return $pre;
+	}
+
+	/**
+	 * Mark the call as seen by pre_wp_mail, and settle it when a plugin took over.
+	 *
+	 * @param mixed $pre The value passed in.
+	 */
+	private static function take_over( $pre ): void {
 		$key = self::newest( 'pre' );
 		if ( null === $key ) {
-			return $pre;
+			return;
 		}
 		self::$entries[ $key ]['pre'] = true;
 		if ( null === $pre ) {
-			return $pre;
+			return;
 		}
 		self::$entries[ $key ]['closed'] = true;
 		if ( ! self::$entries[ $key ]['settled'] ) {
@@ -121,7 +149,6 @@ final class Capture {
 				self::$entries[ $key ]['settled'] = true;
 			}
 		}
-		return $pre;
 	}
 
 	/**
@@ -130,6 +157,19 @@ final class Capture {
 	 * @param mixed $mailer The PHPMailer object.
 	 */
 	public static function on_phpmailer_init( $mailer ): void {
+		try {
+			self::read_mailer( $mailer );
+		} catch ( \Throwable $e ) {
+			self::record_error( $e );
+		}
+	}
+
+	/**
+	 * Keep the three values we read from the mailer.
+	 *
+	 * @param mixed $mailer The PHPMailer object.
+	 */
+	private static function read_mailer( $mailer ): void {
 		$key = self::newest( 'closed' );
 		if ( null === $key || ! is_object( $mailer ) ) {
 			return;
@@ -150,8 +190,12 @@ final class Capture {
 	 * @param mixed $data The mail data WordPress reports.
 	 */
 	public static function on_succeeded( $data = null ): void {
-		$subject = is_array( $data ) && isset( $data['subject'] ) ? (string) $data['subject'] : null;
-		self::report( $subject, array( 'status' => 'sent' ) );
+		try {
+			$subject = is_array( $data ) && isset( $data['subject'] ) ? (string) $data['subject'] : null;
+			self::report( $subject, array( 'status' => 'sent' ) );
+		} catch ( \Throwable $e ) {
+			self::record_error( $e );
+		}
 	}
 
 	/**
@@ -163,16 +207,20 @@ final class Capture {
 		if ( ! $error instanceof \WP_Error ) {
 			return;
 		}
-		$data    = $error->get_error_data();
-		$subject = is_array( $data ) && isset( $data['subject'] ) ? (string) $data['subject'] : null;
-		self::report(
-			$subject,
-			array(
-				'status' => 'failed',
-				'error'  => mb_substr( $error->get_error_message(), 0, self::MAX_ERROR ),
-				'cause'  => 'other', // Until Causes (milestone 3) matches the error.
-			)
-		);
+		try {
+			$data    = $error->get_error_data();
+			$subject = is_array( $data ) && isset( $data['subject'] ) ? (string) $data['subject'] : null;
+			self::report(
+				$subject,
+				array(
+					'status' => 'failed',
+					'error'  => mb_substr( $error->get_error_message(), 0, self::MAX_ERROR ),
+					'cause'  => 'other', // Until Causes (milestone 3) matches the error.
+				)
+			);
+		} catch ( \Throwable $e ) {
+			self::record_error( $e );
+		}
 	}
 
 	/**
@@ -204,7 +252,14 @@ final class Capture {
 			$columns['resent_from'] = $origin[1];
 		}
 
-		$entry['id']     = Log::insert( $columns );
+		$setup = Lifecycle::ensure_site();
+		if ( null !== $setup ) {
+			self::record_error( $setup );
+		}
+		$entry['id'] = Log::insert( $columns );
+		if ( null === $entry['id'] ) {
+			self::record_error( Log::last_error() );
+		}
 		$entry['record'] = array(
 			'from_email'   => $record['from_email'] ?? null,
 			'content_type' => $record['content_type'] ?? null,
@@ -255,12 +310,41 @@ final class Capture {
 	private static function settle( int $key, array $fields ): void {
 		self::$entries[ $key ]['settled'] = true;
 		$id                               = self::$entries[ $key ]['id'];
-		if ( null === $id || ! Log::set_result( $id, $fields ) || ! has_action( 'perfmail_result' ) ) {
+		if ( null === $id ) {
+			return;
+		}
+		if ( ! Log::set_result( $id, $fields ) ) {
+			self::record_error( Log::last_error() );
+			return;
+		}
+		if ( ! has_action( 'perfmail_result' ) ) {
 			return;
 		}
 		$row = Log::get( $id );
 		if ( null !== $row ) {
 			do_action( 'perfmail_result', $id, (string) $fields['status'], $row );
+		}
+	}
+
+	/**
+	 * Store an error of ours in perfmail_state, once per request; nothing is printed or logged.
+	 *
+	 * @param \Throwable|string $error The exception, or a database error text.
+	 */
+	private static function record_error( $error ): void {
+		if ( self::$error_stored ) {
+			return;
+		}
+		self::$error_stored = true;
+		$text               = $error instanceof \Throwable ? get_class( $error ) . ': ' . $error->getMessage() : (string) $error;
+		try {
+			$state                    = get_option( 'perfmail_state', array() );
+			$state                    = is_array( $state ) ? $state : array();
+			$state['last_error']      = '' === $text ? 'Unknown error' : mb_substr( $text, 0, self::MAX_ERROR );
+			$state['last_error_time'] = time();
+			update_option( 'perfmail_state', $state, false );
+		} catch ( \Throwable $e ) {
+			unset( $e ); // Nothing more can be done: the email goes on.
 		}
 	}
 

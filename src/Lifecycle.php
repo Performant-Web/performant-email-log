@@ -88,11 +88,14 @@ final class Lifecycle {
 
 	/**
 	 * Create the table on a site that never had it (no version option).
+	 *
+	 * @return string|null The error text when the install failed, or null.
 	 */
-	public static function ensure_site(): void {
+	public static function ensure_site(): ?string {
 		if ( false === get_option( 'perfmail_db_version', false ) ) {
-			self::install_site();
+			return self::install_site();
 		}
+		return null;
 	}
 
 	/**

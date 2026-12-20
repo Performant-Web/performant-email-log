@@ -103,9 +103,12 @@ class MailLabTest extends LabTestCase {
 		$this->send( 'connect@lab.test' );
 		$this->assertCount( 2, perfmail_lab_sent(), 'No nested email.' );
 
+		// The emails above made Capture set the site up (no version option here): drop its table first.
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}perfmail_log" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
 		$wpdb->suppress_errors( true );
 		$wpdb->query( "CREATE TABLE {$wpdb->prefix}perfmail_log (id int)" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$this->assertSame( '', $wpdb->last_error );
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}perfmail_log" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
 	}
 
 	public function test_the_lab_postsend_is_the_only_send_path() {
