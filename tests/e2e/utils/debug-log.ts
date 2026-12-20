@@ -115,3 +115,14 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfmail-security-probe.php'
 	);
 }
+
+/** The site's language for the textdomain spec (tests/e2e/fixtures/performant-email-log-de_DE.l10n.php, #66). */
+export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
+	// WordPress accepts a site language only if core has a translation file for it: the same file stands in.
+	const fixture = 'wp-content/plugins/performant-email-log/tests/e2e/fixtures/performant-email-log-de_DE.l10n.php';
+	testsCli(
+		locale === 'de_DE'
+			? `mkdir -p wp-content/languages/plugins && cp ${ fixture } wp-content/languages/plugins/ && cp ${ fixture } wp-content/languages/de_DE.l10n.php && wp option update WPLANG de_DE`
+			: "wp option update WPLANG '' && rm -f wp-content/languages/plugins/performant-email-log-de_DE.l10n.php wp-content/languages/de_DE.l10n.php"
+	);
+}
