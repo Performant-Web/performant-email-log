@@ -8,10 +8,11 @@ import { setPluginStatus } from '../utils/main-flow';
 // refusals: anonymous, a subscriber with their own valid nonce, and the administrator with a missing
 // or wrong one. tests/e2e/fixtures/security-probe.php lists our hooks and routes, and gives a user's
 // own nonce for an action (`nonce_for`).
-const REST: string[] = [ '/performant-email-log/v1', '/performant-email-log/v1/emails/(?P<id>\\d+)', '/performant-email-log/v1/emails/delete', '/performant-email-log/v1/settings', '/performant-email-log/v1/purge', '/performant-email-log/v1/jobs/cancel', '/performant-email-log/v1/status', '/performant-email-log/v1/test' ];
+const REST: string[] = [ '/performant-email-log/v1', '/performant-email-log/v1/emails/(?P<id>\\d+)', '/performant-email-log/v1/emails/(?P<id>\\d+)/resend', '/performant-email-log/v1/emails/delete', '/performant-email-log/v1/settings', '/performant-email-log/v1/purge', '/performant-email-log/v1/jobs/cancel', '/performant-email-log/v1/status', '/performant-email-log/v1/test' ];
 // The first entry is the namespace index WordPress adds itself (public, lists routes only).
 const DELETE_ROUTES = [
 	[ 'DELETE', '/performant-email-log/v1/emails/999999', undefined ],
+	[ 'POST', '/performant-email-log/v1/emails/999999/resend', undefined ],
 	[ 'POST', '/performant-email-log/v1/emails/delete', { ids: [ 999999 ] } ],
 	[ 'POST', '/performant-email-log/v1/settings', { retention_days: 7 } ],
 	[ 'POST', '/performant-email-log/v1/purge', { what: 'all' } ],

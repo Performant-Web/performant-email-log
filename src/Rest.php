@@ -42,6 +42,15 @@ final class Rest {
 		);
 		register_rest_route(
 			self::NAMESPACE,
+			'/emails/(?P<id>\d+)/resend',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( self::class, 'resend' ),
+				'permission_callback' => array( self::class, 'can' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
 			'/emails/delete',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -95,6 +104,17 @@ final class Rest {
 			return new WP_Error( 'perfmail_not_found', __( 'That email is not in the log.', 'performant-email-log' ), array( 'status' => 404 ) );
 		}
 		return new WP_REST_Response( array( 'deleted' => 1 ), 200 );
+	}
+
+	/**
+	 * POST /emails/<id>/resend: sends the row again (SPEC §8 F6). Takes no parameters: nothing sent can change the email.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function resend( WP_REST_Request $request ) {
+		$answer = Resend::send( (int) $request['id'] );
+		return is_wp_error( $answer ) ? $answer : new WP_REST_Response( $answer, 200 );
 	}
 
 	/**

@@ -317,7 +317,7 @@ final class Log {
 	}
 
 	/**
-	 * One page of the list, newest first. Never selects body or headers (SPEC §9).
+	 * One page of the list, newest first. Never selects body or headers (SPEC §9); `has_type` only says whether the headers hold a Content-Type: line.
 	 *
 	 * @param array<string, string> $filters status, from, to (Y-m-d) and s.
 	 * @param int                   $page     Page number, from 1.
@@ -328,10 +328,13 @@ final class Log {
 		global $wpdb;
 
 		list( $where, $args ) = self::where( $filters );
-		$args                 = array_merge( array( Lifecycle::table() ), $args, array( $per_page, max( 0, $page - 1 ) * $per_page ) );
-		$state                = self::silence();
+
+		// has_type answers Send again's line 6 without selecting the headers themselves (SPEC §8 F6).
+		$type_lines = array( 'content-type:%', '%' . "\n" . 'content-type:%' );
+		$args       = array_merge( $type_lines, array( Lifecycle::table() ), $args, array( $per_page, max( 0, $page - 1 ) * $per_page ) );
+		$state      = self::silence();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table; the WHERE text is built from fixed fragments with placeholders (SPEC §10).
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created, status, cause, recipients, subject, source FROM %i' . $where . ' ORDER BY created DESC, id DESC LIMIT %d OFFSET %d', $args ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created, status, cause, recipients, subject, source, origin, body_state, attachments, mailer, ( LOWER( headers ) LIKE %s OR LOWER( headers ) LIKE %s ) AS has_type FROM %i' . $where . ' ORDER BY created DESC, id DESC LIMIT %d OFFSET %d', $args ), ARRAY_A );
 		self::finish( $state );
 
 		return is_array( $rows ) ? $rows : array();

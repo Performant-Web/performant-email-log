@@ -44,6 +44,95 @@
 		}
 	} );
 
+	// SPEC §8 F6: the confirmation names every address the email goes to again.
+	function resendQuestion( link ) {
+		const parts = [
+			__( 'Send this email again?', 'performant-email-log' ),
+		];
+		if ( link.dataset.to ) {
+			parts.push(
+				sprintf(
+					/* translators: %s: the addresses. */
+					__( 'To: %s.', 'performant-email-log' ),
+					link.dataset.to
+				)
+			);
+		}
+		if ( link.dataset.cc ) {
+			parts.push(
+				sprintf(
+					/* translators: %s: the addresses. */
+					__( 'Cc: %s.', 'performant-email-log' ),
+					link.dataset.cc
+				)
+			);
+		}
+		if ( link.dataset.bcc ) {
+			parts.push(
+				sprintf(
+					/* translators: %s: the addresses. */
+					__( 'Bcc: %s.', 'performant-email-log' ),
+					link.dataset.bcc
+				)
+			);
+		}
+		return parts.join( ' ' );
+	}
+
+	function resendAnswer( link, text, id ) {
+		const region = document.querySelector( '.perfmail-resend-result' );
+		if ( ! region ) {
+			// On the list: say what happened, then show the new row at the top.
+			window.alert( text );
+			window.location.reload();
+			return;
+		}
+		region.textContent = text;
+		if ( id ) {
+			const view = document.createElement( 'a' );
+			view.href = link.dataset.view.replace( /email=0$/, 'email=' + id );
+			view.textContent = __(
+				'View the new email',
+				'performant-email-log'
+			);
+			region.appendChild( document.createTextNode( ' ' ) );
+			region.appendChild( view );
+		}
+	}
+
+	document.addEventListener( 'click', function ( event ) {
+		const link = event.target.closest( 'a.perfmail-resend' );
+		if ( ! link ) {
+			return;
+		}
+		event.preventDefault();
+		if ( ! window.confirm( resendQuestion( link ) ) ) {
+			return;
+		}
+		wp.apiFetch( {
+			path: base + '/' + link.dataset.id + '/resend',
+			method: 'POST',
+		} )
+			.then( function ( answer ) {
+				resendAnswer(
+					link,
+					answer.message,
+					answer.logged ? answer.id : 0
+				);
+			} )
+			.catch( function ( error ) {
+				resendAnswer(
+					link,
+					error && error.message
+						? error.message
+						: __(
+								'The email could not be sent again.',
+								'performant-email-log'
+							)
+				);
+			} );
+	} );
+
 	const testForm = document.getElementById( 'perfmail-test' );
 	if ( testForm ) {
 		const result = document.getElementById( 'perfmail-test-result' );

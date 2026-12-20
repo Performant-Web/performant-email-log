@@ -46,6 +46,7 @@ An address is invalid, was rejected, or no recipient was given ("Invalid address
 
 = 0.1.0 =
 * In development.
+* Send again: a logged email whose message content was stored whole, with no attachments and 50 recipients at most, can be sent once more to the same To, Cc and Bcc recipients, after a confirmation that names every address. The new email is logged as "Sent again" with a link to the original; when an email can't be sent again, its view says why.
 * Send a test email from the Log tab to an address you choose, and see at once whether WordPress handed it to the mailer, with the cause and fix when it failed.
 * A failed email shows its cause and a fix beside the mailer's error, word for word: in the list, in the email view and in the red status header.
 * The status header shows notes under its main line: when the last email could not be logged, and when another plugin replaces WordPress's mail function. A green or grey header with a note turns amber.

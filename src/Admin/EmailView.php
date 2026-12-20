@@ -9,6 +9,7 @@ namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Causes;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\Resend;
 use Performant\EmailLog\Source;
 use Performant\EmailLog\Status;
 
@@ -44,6 +45,7 @@ final class EmailView {
 		echo '<h2>' . esc_html( '' !== $row['subject'] ? $row['subject'] : __( '(no subject)', 'performant-email-log' ) ) . '</h2>';
 		self::fields( $row );
 		self::guide( $row );
+		self::resend( $row );
 		self::content( $row );
 	}
 
@@ -97,6 +99,42 @@ final class EmailView {
 		if ( null !== $guide ) {
 			echo '<p><a href="' . esc_url( $guide ) . '">' . esc_html__( 'Learn more', 'performant-email-log' ) . '</a></p>';
 		}
+	}
+
+	/**
+	 * The Send again button and its answer, or why it can't be sent again (SPEC §8 F6).
+	 *
+	 * @param array<string, mixed> $row The row.
+	 */
+	private static function resend( array $row ): void {
+		$reason = Resend::refusal( $row );
+		if ( null !== $reason ) {
+			echo '<p class="perfmail-no-resend">' . esc_html( Resend::refusal_text( $reason ) ) . '</p>';
+			return;
+		}
+		echo '<p>' . self::resend_link( (int) $row['id'], $row['recipients'], 'button' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in resend_link().
+		echo '<p class="perfmail-resend-result" aria-live="polite"></p>';
+	}
+
+	/**
+	 * The Send again link; the script reads the addresses from it for the confirmation.
+	 *
+	 * @param int                  $id         Row id.
+	 * @param array<string, mixed> $recipients The decoded recipients.
+	 * @param string               $css_class  Extra class.
+	 */
+	public static function resend_link( int $id, array $recipients, string $css_class = '' ): string {
+		$list = static fn( string $key ): string => implode( ', ', array_map( 'strval', (array) ( $recipients[ $key ] ?? array() ) ) );
+		return sprintf(
+			'<a href="#" class="perfmail-resend %1$s" data-id="%2$d" data-to="%3$s" data-cc="%4$s" data-bcc="%5$s" data-view="%6$s">%7$s</a>',
+			esc_attr( $css_class ),
+			$id,
+			esc_attr( $list( 'to' ) ),
+			esc_attr( $list( 'cc' ) ),
+			esc_attr( $list( 'bcc' ) ),
+			esc_url( self::url( 0 ) ),
+			esc_html__( 'Send again', 'performant-email-log' )
+		);
 	}
 
 	/**
