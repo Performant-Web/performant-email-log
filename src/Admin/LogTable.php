@@ -88,7 +88,9 @@ final class LogTable extends \WP_List_Table {
 		);
 		$this->items = Log::list( $this->filters, $page, self::PER_PAGE );
 		$this->filter_form( (bool) $active );
+		echo '<form method="post" id="perfmail-list">';
 		$this->display();
+		echo '</form>';
 	}
 
 	/**
@@ -126,12 +128,41 @@ final class LogTable extends \WP_List_Table {
 	 */
 	public function get_columns() {
 		return array(
+			'cb'      => '<input type="checkbox">',
 			'time'    => __( 'Time', 'performant-email-log' ),
 			'to'      => __( 'To', 'performant-email-log' ),
 			'subject' => __( 'Subject', 'performant-email-log' ),
 			'result'  => __( 'Result', 'performant-email-log' ),
 			'source'  => __( 'Source', 'performant-email-log' ),
 		);
+	}
+
+	/**
+	 * The bulk actions; the script runs them (without JavaScript they do nothing).
+	 *
+	 * @return array<string, string>
+	 */
+	protected function get_bulk_actions() {
+		return array( 'delete' => __( 'Delete', 'performant-email-log' ) );
+	}
+
+	/**
+	 * The row's checkbox.
+	 *
+	 * @param array<string, string> $item The row.
+	 */
+	protected function column_cb( $item ): string {
+		return '<input type="checkbox" name="ids[]" value="' . esc_attr( $item['id'] ) . '">';
+	}
+
+	/**
+	 * The time cell, with the row actions under it.
+	 *
+	 * @param array<string, string> $item The row.
+	 */
+	protected function column_time( $item ): string {
+		$delete = '<a href="#" class="perfmail-delete submitdelete" data-id="' . esc_attr( $item['id'] ) . '">' . esc_html__( 'Delete', 'performant-email-log' ) . '</a>';
+		return $this->column_default( $item, 'time' ) . $this->row_actions( array( 'delete' => $delete ) );
 	}
 
 	/**

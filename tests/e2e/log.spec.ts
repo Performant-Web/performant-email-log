@@ -31,6 +31,18 @@ test.describe( 'Log tab', () => {
 		await expect( page.getByRole( 'link', { name: 'Clear filters' } ) ).toBeVisible();
 	} );
 
+	test( 'bulk Delete removes exactly the ticked rows after the confirmation', async ( { page } ) => {
+		await page.goto( SCREEN );
+		const boxes = page.locator( '#the-list input[name="ids[]"]' );
+		for ( const i of [ 0, 1, 2 ] ) {
+			await boxes.nth( i ).check();
+		}
+		await page.locator( '#bulk-action-selector-top' ).selectOption( 'delete' );
+		page.once( 'dialog', ( dialog ) => dialog.accept() );
+		await Promise.all( [ page.waitForNavigation(), page.locator( '#doaction' ).click() ] );
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 37 );
+	} );
+
 	test( 'answers a subscriber with 403 and a visitor with the login page', async ( { browser } ) => {
 		wpCli( 'user create perfmail-sub perfmail-sub@lab.test --role=subscriber --user_pass=perfmail-sub-pass' );
 		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );

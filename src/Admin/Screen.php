@@ -37,6 +37,19 @@ final class Screen {
 	}
 
 	/**
+	 * Load the list's script on our screen only (admin_enqueue_scripts).
+	 *
+	 * @param string $hook The admin page's hook suffix.
+	 */
+	public static function enqueue( string $hook ): void {
+		if ( 'tools_page_' . self::SLUG !== $hook ) {
+			return;
+		}
+		wp_enqueue_script( 'perfmail-log', plugins_url( 'assets/js/log.js', PERFMAIL_FILE ), array( 'wp-api-fetch', 'wp-i18n' ), PERFMAIL_VERSION, true );
+		wp_set_script_translations( 'perfmail-log', 'performant-email-log' );
+	}
+
+	/**
 	 * The screen's address, with a tab.
 	 *
 	 * @param string $tab log or settings.
