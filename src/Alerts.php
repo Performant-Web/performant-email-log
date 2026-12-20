@@ -66,6 +66,16 @@ final class Alerts {
 	}
 
 	/**
+	 * The switch went off: no alert is due, and the alert's last error no longer shows.
+	 */
+	public static function switched_off(): void {
+		$state = self::state();
+		unset( $state['alert_due'], $state['alert_error'] );
+		self::save( $state );
+		Jobs::cancel( self::JOB );
+	}
+
+	/**
 	 * Clear the due time (the job ran, or the plugin was deactivated).
 	 */
 	public static function clear_due(): void {

@@ -152,11 +152,58 @@ final class Screen {
 	 * @param string|null $error The error from making sure of the table, if any.
 	 */
 	private static function log_tab( ?string $error ): void {
+		if ( ! self::settings()['offer_done'] ) {
+			self::card();
+		}
 		self::test_form();
 		if ( null !== $error ) {
 			return;
 		}
 		( new LogTable() )->render();
+	}
+
+	/**
+	 * The first-visit card (SPEC §8 F7, F3): both boxes unticked; log.js posts Save or No thanks, either sets offer_done.
+	 */
+	private static function card(): void {
+		echo '<div class="card perfmail-card" id="perfmail-card"><h2>' . esc_html__( 'Choose what the log does for you', 'performant-email-log' ) . '</h2>';
+		echo '<form id="perfmail-offer"><p><label><input type="checkbox" id="perfmail-card-store-bodies" name="store_bodies" value="1" aria-describedby="perfmail-card-store-bodies-note"> ';
+		echo esc_html__( 'Keep message content, so you can read an email and send it again', 'performant-email-log' ) . '</label></p>';
+		echo '<p class="description" id="perfmail-card-store-bodies-note">' . esc_html( self::content_warning() ) . '</p>';
+		self::alert_fields( 'perfmail-card-', false, wp_get_current_user()->user_email );
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save', 'performant-email-log' ) . '</button> ';
+		echo '<button type="button" class="button perfmail-offer-no">' . esc_html__( 'No thanks', 'performant-email-log' ) . '</button></p>';
+		echo '<div id="perfmail-offer-result" aria-live="polite"></div></form></div>';
+	}
+
+	/**
+	 * The alert switch, its address and F7's limit line.
+	 *
+	 * @param string $prefix  The fields' id prefix.
+	 * @param bool   $on      Whether the switch is ticked.
+	 * @param string $address The address shown.
+	 */
+	private static function alert_fields( string $prefix, bool $on, string $address ): void {
+		printf(
+			'<p><label><input type="checkbox" id="%1$salert-email" name="alert_email" value="1"%2$s> %3$s</label></p>',
+			esc_attr( $prefix ),
+			checked( $on, true, false ),
+			esc_html__( 'Email me when an email fails', 'performant-email-log' )
+		);
+		printf(
+			'<p><label for="%1$salert-address">%2$s</label> <input type="email" id="%1$salert-address" name="alert_address" class="regular-text" maxlength="254" value="%3$s" aria-describedby="%1$salert-note"></p>',
+			esc_attr( $prefix ),
+			esc_html__( 'Send the alert to', 'performant-email-log' ),
+			esc_attr( $address )
+		);
+		echo '<p class="description" id="' . esc_attr( $prefix ) . 'alert-note">' . esc_html__( "If the site can't send any email, this alert can't arrive either. This screen still shows the failures.", 'performant-email-log' ) . '</p>';
+	}
+
+	/**
+	 * F3's warning beside "Keep message content".
+	 */
+	private static function content_warning(): string {
+		return __( "Stored messages can include order details and personal information. Anyone who can read this site's database or its backups can read them. Password emails are never stored.", 'performant-email-log' );
 	}
 
 	/**
@@ -201,6 +248,9 @@ final class Screen {
 		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Message content', 'performant-email-log' ) . '</th><td>';
 		self::store_bodies_switch();
 		self::purge_button( 'bodies', __( 'Delete stored messages', 'performant-email-log' ), Log::count_content(), __( 'No message content is stored.', 'performant-email-log' ) );
+		$settings = self::settings();
+		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Failure alert', 'performant-email-log' ) . '</th><td>';
+		self::alert_fields( 'perfmail-', ! empty( $settings['alert_email'] ), '' !== $settings['alert_address'] ? (string) $settings['alert_address'] : wp_get_current_user()->user_email );
 		echo '</td></tr></table>';
 		$job = PurgeJob::progress();
 		printf(
@@ -220,7 +270,7 @@ final class Screen {
 			checked( ! empty( self::settings()['store_bodies'] ), true, false ),
 			esc_html__( 'Keep message content', 'performant-email-log' )
 		);
-		echo '<p class="description" id="perfmail-store-bodies-note">' . esc_html__( "Stored messages can include order details and personal information. Anyone who can read this site's database or its backups can read them. Password emails are never stored.", 'performant-email-log' ) . '</p>';
+		echo '<p class="description" id="perfmail-store-bodies-note">' . esc_html( self::content_warning() ) . '</p>';
 	}
 
 	/**

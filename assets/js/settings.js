@@ -27,6 +27,8 @@
 			data: {
 				retention_days: parseInt( form.retention_days.value, 10 ),
 				store_bodies: form.store_bodies.checked,
+				alert_email: form.alert_email.checked,
+				alert_address: form.alert_address.value,
 			},
 		} )
 			.then( function () {

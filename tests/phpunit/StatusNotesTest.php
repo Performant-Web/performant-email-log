@@ -1,6 +1,6 @@
 <?php
 /**
- * The status header's notes (SPEC §8 F10): our write error and a replaced wp_mail().
+ * The status header's notes (SPEC §8 F10): our write error, the alert's error and a replaced wp_mail().
  *
  * @package Performant\EmailLog
  */
@@ -40,6 +40,7 @@ class StatusNotesTest extends LabTestCase {
 		}
 		$this->drop();
 		delete_option( 'perfmail_state' );
+		delete_option( 'perfmail_settings' );
 		parent::tear_down();
 	}
 
@@ -121,6 +122,45 @@ class StatusNotesTest extends LabTestCase {
 	public function test_the_error_is_escaped() {
 		$this->store_error( '<b>x</b>' );
 		$this->assertStringContainsString( '&lt;b&gt;x&lt;/b&gt;', Status::header() );
+	}
+
+	public function test_the_alert_error_note_is_under_a_red_header() {
+		$this->add( 'failed', 2, 600 );
+		$this->alert_error( 'Could not connect' );
+		$html = Status::header( null );
+		$this->assertStringContainsString( 'data-perfmail-notice="red"', $html );
+		$this->assertStringContainsString( 'all 2 failed', $html );
+		$this->assertStringContainsString( 'The alert email to owner@lab.test could not be sent: Could not connect. Failed emails still show on this screen.', $html );
+	}
+
+	public function test_the_alert_error_note_turns_green_amber() {
+		$this->add( 'sent', 3 );
+		$this->alert_error( '<b>x</b>' );
+		$html = Status::header();
+		$this->assertStringContainsString( 'data-perfmail-notice="amber"', $html );
+		$this->assertStringContainsString( '3 emails sent in the last 24 hours, none failed.', $html );
+		$this->assertStringContainsString( 'could not be sent: &lt;b&gt;x&lt;/b&gt;.', $html );
+	}
+
+	public function test_the_alert_note_comes_after_the_write_error() {
+		$this->store_error( 'Disk full' );
+		$this->alert_error( 'Could not connect' );
+		$notes = Status::notes( ABSPATH . 'wp-includes/pluggable.php' );
+		$this->assertSame( array( 'write_error', 'alert_error' ), array_column( $notes, 'key' ) );
+	}
+
+	private function alert_error( string $error ): void {
+		update_option(
+			'perfmail_settings',
+			array(
+				'alert_email'   => true,
+				'alert_address' => 'owner@lab.test',
+			),
+			true
+		);
+		$state                = get_option( 'perfmail_state', array() );
+		$state['alert_error'] = $error;
+		update_option( 'perfmail_state', $state, false );
 	}
 
 	public function test_the_screen_with_the_notes_stays_within_the_query_budget() {

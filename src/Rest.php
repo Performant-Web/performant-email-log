@@ -136,50 +136,84 @@ final class Rest {
 	}
 
 	/**
-	 * POST /settings: save the settings sent (retention_days, store_bodies); unknown keys are ignored. A lowered retention_days
-	 * starts the CleanupJob at once (SPEC §8 F8).
+	 * POST /settings: save the settings sent; unknown keys are ignored. A lowered retention_days starts the CleanupJob at once
+	 * (SPEC §8 F8); switching the alert on or off updates its state (SPEC §8 F7).
 	 *
 	 * @param WP_REST_Request $request The request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function save_settings( WP_REST_Request $request ) {
-		$old  = Screen::settings();
-		$new  = $old;
-		$days = $request->get_param( 'retention_days' );
-		if ( null !== $days ) {
-			$valid = ( is_int( $days ) || ( is_string( $days ) && ctype_digit( $days ) ) ) && in_array( (int) $days, Screen::RETENTION_DAYS, true );
-			if ( ! $valid ) {
-				return new WP_Error(
-					'perfmail_bad_value',
-					__( 'Choose 7, 30, 90 or 365 days.', 'performant-email-log' ),
-					array(
-						'status' => 400,
-						'field'  => 'retention_days',
-					)
-				);
-			}
-			$new['retention_days'] = (int) $days;
-		}
-		$store = $request->get_param( 'store_bodies' );
-		if ( null !== $store ) {
-			if ( ! is_bool( $store ) ) {
-				return new WP_Error(
-					'perfmail_bad_value',
-					__( 'Send true or false.', 'performant-email-log' ),
-					array(
-						'status' => 400,
-						'field'  => 'store_bodies',
-					)
-				);
-			}
-			// Switching it off stops storing; content already stored stays (SPEC §8 F3).
-			$new['store_bodies'] = $store;
+		$old = Screen::settings();
+		$new = self::read_settings( $request, $old );
+		if ( is_wp_error( $new ) ) {
+			return $new;
 		}
 		update_option( Screen::SETTINGS_OPTION, $new, true );
 		if ( $new['retention_days'] < $old['retention_days'] ) {
 			Jobs::start( CleanupJob::NAME );
 		}
+		if ( $new['alert_email'] && ! $old['alert_email'] ) {
+			Alerts::switched_on();
+		} elseif ( ! $new['alert_email'] && $old['alert_email'] ) {
+			Alerts::switched_off();
+		}
 		return new WP_REST_Response( Screen::settings(), 200 );
+	}
+
+	/**
+	 * The settings after the request's values, or the first value refused.
+	 *
+	 * @param WP_REST_Request      $request  The request.
+	 * @param array<string, mixed> $settings The saved settings.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function read_settings( WP_REST_Request $request, array $settings ) {
+		$days = $request->get_param( 'retention_days' );
+		if ( null !== $days ) {
+			if ( ! ( is_int( $days ) || ( is_string( $days ) && ctype_digit( $days ) ) ) || ! in_array( (int) $days, Screen::RETENTION_DAYS, true ) ) {
+				return self::refused( 'perfmail_bad_value', __( 'Choose 7, 30, 90 or 365 days.', 'performant-email-log' ), 'retention_days' );
+			}
+			$settings['retention_days'] = (int) $days;
+		}
+		// Switching store_bodies off stops storing; content already stored stays (SPEC §8 F3). offer_done never goes back.
+		foreach ( array( 'store_bodies', 'alert_email', 'offer_done' ) as $key ) {
+			$value = $request->get_param( $key );
+			if ( null === $value ) {
+				continue;
+			}
+			if ( ! is_bool( $value ) ) {
+				return self::refused( 'perfmail_bad_value', __( 'Send true or false.', 'performant-email-log' ), $key );
+			}
+			$settings[ $key ] = 'offer_done' === $key ? ( $settings[ $key ] || $value ) : $value;
+		}
+		$address = $request->get_param( 'alert_address' );
+		if ( null !== $address ) {
+			$settings['alert_address'] = is_string( $address ) ? trim( $address ) : '-';
+		}
+		$address = (string) $settings['alert_address'];
+		$needed  = $settings['alert_email'] || '' !== $address;
+		if ( $needed && ( strlen( $address ) > 254 || ! is_email( $address ) ) ) {
+			return self::refused( 'perfmail_bad_address', __( 'Enter one email address for the alert.', 'performant-email-log' ), 'alert_address' );
+		}
+		return $settings;
+	}
+
+	/**
+	 * A 400 answer naming the field.
+	 *
+	 * @param string $code    The error code.
+	 * @param string $message What to do instead.
+	 * @param string $field   The field refused.
+	 */
+	private static function refused( string $code, string $message, string $field ): WP_Error {
+		return new WP_Error(
+			$code,
+			$message,
+			array(
+				'status' => 400,
+				'field'  => $field,
+			)
+		);
 	}
 
 	/**
@@ -191,14 +225,7 @@ final class Rest {
 	public static function purge( WP_REST_Request $request ) {
 		$what = $request->get_param( 'what' );
 		if ( ! is_string( $what ) || ! isset( PurgeJob::NAMES[ $what ] ) ) {
-			return new WP_Error(
-				'perfmail_bad_value',
-				__( 'Choose bodies or all.', 'performant-email-log' ),
-				array(
-					'status' => 400,
-					'field'  => 'what',
-				)
-			);
+			return self::refused( 'perfmail_bad_value', __( 'Choose bodies or all.', 'performant-email-log' ), 'what' );
 		}
 		$total = PurgeJob::start( $what );
 		if ( null === $total ) {
@@ -230,14 +257,7 @@ final class Rest {
 		$to = $request->get_param( 'to' );
 		$to = is_string( $to ) ? trim( $to ) : '';
 		if ( strlen( $to ) > 254 || ! is_email( $to ) ) {
-			return new WP_Error(
-				'perfmail_bad_address',
-				__( 'Enter one email address.', 'performant-email-log' ),
-				array(
-					'status' => 400,
-					'field'  => 'to',
-				)
-			);
+			return self::refused( 'perfmail_bad_address', __( 'Enter one email address.', 'performant-email-log' ), 'to' );
 		}
 		return new WP_REST_Response( TestEmail::send( $to ), 200 );
 	}
