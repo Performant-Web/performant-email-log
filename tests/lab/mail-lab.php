@@ -145,5 +145,13 @@ function perfmail_lab_reset(): void {
 }
 
 if ( ! defined( 'PERFMAIL_LAB_UNIT' ) ) {
+	// The dev site's host is `localhost`, which gives the invalid default From address wordpress@localhost.
+	add_filter(
+		'wp_mail_from',
+		static function () {
+			return 'lab@lab.test';
+		},
+		1
+	);
 	perfmail_lab_install();
 }

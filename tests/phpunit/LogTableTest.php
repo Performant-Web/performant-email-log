@@ -1,0 +1,152 @@
+<?php
+/**
+ * The Log tab's list on the 40-row fixture (SPEC §8 F4, §10).
+ *
+ * @package Performant\EmailLog
+ */
+
+namespace Performant\EmailLog\Tests;
+
+use Performant\EmailLog\Admin\LogTable;
+use Performant\EmailLog\Admin\Screen;
+use Performant\EmailLog\Lifecycle;
+use Performant\EmailLog\Log;
+use WP_UnitTestCase;
+
+/**
+ * Covers src/Admin/LogTable.php and the list queries of src/Log.php.
+ */
+class LogTableTest extends WP_UnitTestCase {
+
+	/**
+	 * The fixture's rows.
+	 *
+	 * @var array<int, array<string, mixed>>
+	 */
+	private array $rows;
+
+	public function set_up() {
+		parent::set_up();
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		$this->drop();
+		Lifecycle::activate( false );
+		$this->rows = require dirname( __DIR__ ) . '/fixtures/emails.php';
+	}
+
+	public function tear_down() {
+		$this->drop();
+		parent::tear_down();
+	}
+
+	private function drop(): void {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		delete_option( 'perfmail_db_version' );
+	}
+
+	/**
+	 * Ids of the rows a filter lists, all pages.
+	 *
+	 * @param array<string, string> $filters The filters.
+	 * @return int[]
+	 */
+	private function ids( array $filters ): array {
+		return array_map( 'intval', array_column( Log::list( $filters, 1, 100 ), 'id' ) );
+	}
+
+	/**
+	 * Ids of the fixture rows a callback keeps, newest first.
+	 *
+	 * @param callable $keep Takes a row.
+	 * @return int[]
+	 */
+	private function expected( callable $keep ): array {
+		$rows = array_filter( $this->rows, $keep );
+		usort(
+			$rows,
+			static fn( $a, $b ) => array( $b['created'], $b['id'] ) <=> array( $a['created'], $a['id'] )
+		);
+		return array_column( $rows, 'id' );
+	}
+
+	private function html( array $query = array(), int $page = 1 ): string {
+		ob_start();
+		( new LogTable( $query ) )->render( $page );
+		return (string) ob_get_clean();
+	}
+
+	public function test_failed_filter_lists_the_seven_failed_rows_newest_first() {
+		$this->assertCount( 7, $this->expected( static fn( $r ) => 'failed' === $r['status'] ) );
+		$this->assertSame( $this->expected( static fn( $r ) => 'failed' === $r['status'] ), $this->ids( array( 'status' => 'failed' ) ) );
+	}
+
+	public function test_search_on_addresses_and_subject() {
+		$this->assertSame( $this->expected( static fn( $r ) => str_contains( $r['addresses'], 'ann@' ) ), $this->ids( array( 's' => 'ann@' ) ) );
+		$this->assertSame( $this->expected( static fn( $r ) => str_contains( strtolower( $r['subject'] ), 'invoice' ) ), $this->ids( array( 's' => 'invoice' ) ) );
+		$cc = $this->ids( array( 's' => 'cc' ) );
+		$this->assertSame( $this->expected( static fn( $r ) => str_contains( $r['addresses'], 'cc' ) || str_contains( strtolower( $r['subject'] ), 'cc' ) ), $cc );
+		$this->assertNotEmpty( $cc );
+		$this->assertLessThan( 40, count( $cc ) );
+	}
+
+	public function test_wildcards_match_literally() {
+		$this->assertSame( array(), $this->ids( array( 's' => '%' ) ) );
+		$this->assertSame( array(), $this->ids( array( 's' => 'ann_@' ) ) );
+		$this->assertCount( 40, $this->ids( array( 's' => '' ) ) );
+	}
+
+	public function test_a_day_in_the_site_time_zone() {
+		update_option( 'timezone_string', 'Pacific/Auckland' );
+		$zone = wp_timezone();
+		$day  = ( new \DateTimeImmutable( $this->rows[10]['created'], new \DateTimeZone( 'UTC' ) ) )->setTimezone( $zone )->format( 'Y-m-d' );
+		$want = $this->expected(
+			static fn( $r ) => ( new \DateTimeImmutable( $r['created'], new \DateTimeZone( 'UTC' ) ) )->setTimezone( $zone )->format( 'Y-m-d' ) === $day
+		);
+		$this->assertNotEmpty( $want );
+		$this->assertLessThan( 40, count( $want ) );
+		$range = array(
+			'from' => $day,
+			'to'   => $day,
+		);
+		$this->assertSame( $want, $this->ids( $range ) );
+	}
+
+	public function test_paging() {
+		$this->assertSame( 40, Log::count( array() ) );
+		$this->assertCount( 40, Log::list( array(), 1, 50 ) );
+		global $wpdb;
+		for ( $i = 0; $i < 20; $i++ ) {
+			$wpdb->insert( Lifecycle::table(), array_diff_key( $this->rows[0], array( 'id' => 1 ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+		$this->assertCount( 50, Log::list( array(), 1, 50 ) );
+		$this->assertCount( 10, Log::list( array(), 2, 50 ) );
+	}
+
+	public function test_the_three_states() {
+		$this->assertStringContainsString( 'No emails match.', $this->html( array( 's' => 'zzz-none' ) ) );
+		$this->assertStringContainsString( 'Clear filters', $this->html( array( 's' => 'zzz-none' ) ) );
+		$this->drop_rows();
+		$this->assertStringContainsString( 'No email logged yet.', $this->html() );
+		$this->assertStringNotContainsString( '<table', $this->html() );
+	}
+
+	public function test_capability_is_filterable() {
+		$this->assertSame( 'manage_options', Screen::capability() );
+		add_filter( 'perfmail_capability', static fn() => 'edit_posts' );
+		$this->assertSame( 'edit_posts', Screen::capability() );
+	}
+
+	public function test_rendering_the_list_makes_few_queries() {
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$html   = $this->html();
+		$this->assertLessThanOrEqual( 8, $wpdb->num_queries - $before );
+		$this->assertSame( 40, substr_count( $html, '<tr' ) - 2 );
+	}
+
+	private function drop_rows(): void {
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+	}
+}
