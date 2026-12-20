@@ -171,6 +171,19 @@ class LogTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'headers', $record );
 	}
 
+	public function test_insert_writes_explicit_nulls_as_null() {
+		$columns                = $this->columns();
+		$columns['from_email']  = null;
+		$columns['attachments'] = null;
+
+		$id = Log::insert( $columns );
+
+		$row = $this->stored( $id );
+		$this->assertNull( $row['from_email'] );
+		$this->assertNull( $row['attachments'] );
+		$this->assertSame( array(), Log::get( $id )['attachments'] );
+	}
+
 	public function test_get_of_a_missing_id_is_null() {
 		$this->assertNull( Log::get( 999999 ) );
 	}
