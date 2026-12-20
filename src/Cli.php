@@ -197,13 +197,16 @@ final class Cli {
 			$done   = Log::delete_batch( self::BATCH );
 			$total += $done;
 		} while ( self::BATCH === $done );
-		Events::record(
-			'cleanup',
-			array(
-				'expired'  => $total,
-				'over_cap' => 0,
-			)
-		);
+		// Like CleanupJob: nothing deleted, nothing recorded.
+		if ( $total > 0 ) {
+			Events::record(
+				'cleanup',
+				array(
+					'expired'  => $total,
+					'over_cap' => 0,
+				)
+			);
+		}
 	}
 
 	/**
