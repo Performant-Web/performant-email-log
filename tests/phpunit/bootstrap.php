@@ -49,3 +49,12 @@ require $perfmail_tests_dir . '/includes/bootstrap.php';
 
 // get_plugin_data() for the header tests.
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+// The mail lab (SPEC §12): installed per test by LabTestCase, its plugins switched on per test.
+define( 'PERFMAIL_LAB_UNIT', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- The lab's own name.
+$perfmail_lab_dir = dirname( __DIR__ ) . '/lab';
+require_once $perfmail_lab_dir . '/mail-lab.php';
+foreach ( array( 'lab-sender', 'lab-takeover', 'lab-nested', 'lab-double', 'lab-nocreate' ) as $perfmail_lab_plugin ) {
+	require_once "{$perfmail_lab_dir}/plugins/{$perfmail_lab_plugin}/{$perfmail_lab_plugin}.php";
+}
+require_once __DIR__ . '/LabTestCase.php';
