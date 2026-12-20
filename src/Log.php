@@ -256,6 +256,44 @@ final class Log {
 	}
 
 	/**
+	 * Rows whose To, Cc or Bcc holds exactly this address, oldest id first (SPEC §8 F9). The body comes back
+	 * only for a row with stored content; the header lines never.
+	 *
+	 * @param string $address A valid address, already trimmed and lower-cased.
+	 * @param int    $limit   Rows at most.
+	 * @param int    $offset  Rows to skip.
+	 * @return array<int, array<string, string|null>> id, created, subject, status, recipients, body_state, body.
+	 */
+	public static function matching( string $address, int $limit, int $offset ): array {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, 500 rows a page, from the privacy tools only (SPEC §10).
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, created, subject, status, recipients, body_state, CASE WHEN body_state IN ('stored','cut') THEN body END AS body FROM %i WHERE addresses LIKE %s ORDER BY id LIMIT %d OFFSET %d", Lifecycle::table(), '% ' . $wpdb->esc_like( $address ) . ' %', $limit, $offset ), ARRAY_A );
+		self::finish( $state );
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * The ids of up to $limit rows whose To, Cc or Bcc holds exactly this address, oldest first.
+	 *
+	 * @param string $address A valid address, already trimmed and lower-cased.
+	 * @param int    $limit   Ids at most.
+	 * @return int[]
+	 */
+	public static function matching_ids( string $address, int $limit ): array {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, 500 ids a page, from the privacy eraser only (SPEC §10).
+		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE addresses LIKE %s ORDER BY id LIMIT %d', Lifecycle::table(), '% ' . $wpdb->esc_like( $address ) . ' %', $limit ) );
+		self::finish( $state );
+
+		return array_map( 'intval', is_array( $ids ) ? $ids : array() );
+	}
+
+	/**
 	 * One page of the list, newest first. Never selects body or headers (SPEC §9).
 	 *
 	 * @param array<string, string> $filters status, from, to (Y-m-d) and s.
