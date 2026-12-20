@@ -46,6 +46,7 @@ An address is invalid, was rejected, or no recipient was given ("Invalid address
 
 = 0.1.0 =
 * In development.
+* At the foot of both tabs: "Keep the log and settings when the plugin is deleted" (off; deleting the plugin removes everything unless you tick it), and a Copy diagnostics block for support, also shown in Tools → Site Health → Info. The block lists versions, active plugins and theme, counts, switches and job state; it never holds an address, a subject, message text or an error text.
 * WP-CLI: `wp performant-email-log list` (filters, `--limit`, `--format=table|json|csv`), `test <address>`, `prune [--days=<n>] [--all]` and `status`. Exit codes: 0 finished, 1 stopped on an error, 2 a value refused.
 * Failure alert by email, off until you switch it on ("Email me when an email fails" on the Settings tab, with the address to send it to): while it is on, failed emails send one plain-text alert to the address you set, at most one an hour, listing the 10 newest failures with their cause, and never naming a recipient. A failed alert is shown, never alerted about. Deactivating stops a scheduled alert. When the alert itself can't be sent, the status header says so; switching the alert off clears that note.
 * A card at the top of the Log tab, shown until you answer it, offers "Keep message content" and the failure alert, both unticked: Save or No thanks.
