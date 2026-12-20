@@ -120,6 +120,96 @@ final class Log {
 	}
 
 	/**
+	 * One page of the list, newest first. Never selects body or headers (SPEC §9).
+	 *
+	 * @param array<string, string> $filters status, from, to (Y-m-d) and s.
+	 * @param int                   $page     Page number, from 1.
+	 * @param int                   $per_page Rows a page.
+	 * @return array<int, array<string, string>>
+	 */
+	public static function list( array $filters, int $page, int $per_page ): array {
+		global $wpdb;
+
+		list( $where, $args ) = self::where( $filters );
+		$args                 = array_merge( array( Lifecycle::table() ), $args, array( $per_page, max( 0, $page - 1 ) * $per_page ) );
+		$state                = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table; the WHERE text is built from fixed fragments with placeholders (SPEC §10).
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created, status, recipients, subject, source FROM %i' . $where . ' ORDER BY created DESC, id DESC LIMIT %d OFFSET %d', $args ), ARRAY_A );
+		self::finish( $state );
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * How many rows match the filters.
+	 *
+	 * @param array<string, string> $filters As for list().
+	 */
+	public static function count( array $filters ): int {
+		global $wpdb;
+
+		list( $where, $args ) = self::where( $filters );
+		$state                = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table; fixed fragments (SPEC §10).
+		$count = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i' . $where, array_merge( array( Lifecycle::table() ), $args ) ) );
+		self::finish( $state );
+
+		return (int) $count;
+	}
+
+	/**
+	 * Whether the table holds any row at all.
+	 */
+	public static function has_rows(): bool {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table.
+		$one = $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i LIMIT 1', Lifecycle::table() ) );
+		self::finish( $state );
+
+		return null !== $one;
+	}
+
+	/**
+	 * The WHERE text and its values for a set of filters.
+	 *
+	 * @param array<string, string> $filters status, from, to (Y-m-d, site time zone) and s.
+	 * @return array{0: string, 1: string[]}
+	 */
+	private static function where( array $filters ): array {
+		global $wpdb;
+
+		$parts = array();
+		$args  = array();
+		$state = $filters['status'] ?? '';
+		if ( in_array( $state, array( 'sent', 'failed', 'unknown' ), true ) ) {
+			$parts[] = 'status = %s';
+			$args[]  = $state;
+		}
+		$zone = wp_timezone();
+		$utc  = new \DateTimeZone( 'UTC' );
+		if ( ! empty( $filters['from'] ) ) {
+			$start   = new \DateTimeImmutable( $filters['from'] . ' 00:00:00', $zone );
+			$parts[] = 'created >= %s';
+			$args[]  = $start->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
+		}
+		if ( ! empty( $filters['to'] ) ) {
+			$end     = ( new \DateTimeImmutable( $filters['to'] . ' 00:00:00', $zone ) )->modify( '+1 day' );
+			$parts[] = 'created < %s';
+			$args[]  = $end->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
+		}
+		$search = trim( $filters['s'] ?? '' );
+		if ( '' !== $search ) {
+			$parts[] = '(addresses LIKE %s OR subject LIKE %s)';
+			$args[]  = '%' . $wpdb->esc_like( strtolower( $search ) ) . '%';
+			$args[]  = '%' . $wpdb->esc_like( $search ) . '%';
+		}
+
+		return array( $parts ? ' WHERE ' . implode( ' AND ', $parts ) : '', $args );
+	}
+
+	/**
 	 * The database error text of the last call, or an empty string after a success.
 	 */
 	public static function last_error(): string {

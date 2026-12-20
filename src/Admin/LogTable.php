@@ -1,0 +1,194 @@
+<?php
+/**
+ * The Log tab's list, filters and search (SPEC §8 F4).
+ *
+ * @package Performant\EmailLog
+ */
+
+namespace Performant\EmailLog\Admin;
+
+use Performant\EmailLog\Log;
+use Performant\EmailLog\Source;
+
+defined( 'ABSPATH' ) || exit;
+
+if ( ! class_exists( 'WP_List_Table' ) ) {
+	require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
+}
+
+/**
+ * WordPress's own list table; 50 a page, newest first, no column sorting.
+ */
+final class LogTable extends \WP_List_Table {
+
+	public const PER_PAGE = 50;
+
+	/**
+	 * The filters from the address, as Log::list() takes them.
+	 *
+	 * @var array<string, string>
+	 */
+	private array $filters;
+
+	/**
+	 * Set up the list.
+	 *
+	 * @param array<string, mixed>|null $query The GET parameters; the request's own by default.
+	 */
+	public function __construct( ?array $query = null ) {
+		parent::__construct(
+			array(
+				'singular' => 'email',
+				'plural'   => 'emails',
+				'ajax'     => false,
+			)
+		);
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A read-only list; every value is checked below.
+		$query         = wp_unslash( $query ?? $_GET );
+		$status        = (string) ( $query['status'] ?? '' );
+		$this->filters = array(
+			'status' => in_array( $status, array( 'sent', 'failed', 'unknown' ), true ) ? $status : '',
+			'from'   => self::date( $query['from'] ?? '' ),
+			'to'     => self::date( $query['to'] ?? '' ),
+			's'      => trim( (string) ( $query['s'] ?? '' ) ),
+		);
+		// No Screen Options, so no column is ever hidden by a stored preference; no column sorting.
+		$this->_column_headers = array( $this->get_columns(), array(), array(), 'time' );
+	}
+
+	/**
+	 * A Y-m-d date, or an empty string.
+	 *
+	 * @param mixed $value The raw value.
+	 */
+	private static function date( $value ): string {
+		$value = is_string( $value ) ? $value : '';
+		$date  = \DateTimeImmutable::createFromFormat( '!Y-m-d', $value );
+		return $date && $date->format( 'Y-m-d' ) === $value ? $value : '';
+	}
+
+	/**
+	 * Print the filters (when there is anything to filter) and the list, or the empty state.
+	 *
+	 * @param int|null $page The page; the request's `paged` by default.
+	 */
+	public function render( ?int $page = null ): void {
+		$active = array_filter( $this->filters );
+		$total  = Log::count( $this->filters );
+		if ( 0 === $total && ! $active && ! Log::has_rows() ) {
+			echo '<p>' . esc_html__( 'No email logged yet. Every email this site sends from now on appears here. Send a test email to see it work.', 'performant-email-log' ) . '</p>';
+			return;
+		}
+		$page = $page ?? $this->get_pagenum();
+		$this->set_pagination_args(
+			array(
+				'total_items' => $total,
+				'per_page'    => self::PER_PAGE,
+			)
+		);
+		$this->items = Log::list( $this->filters, $page, self::PER_PAGE );
+		$this->filter_form( (bool) $active );
+		$this->display();
+	}
+
+	/**
+	 * The filter and search form (a GET form, so the filters stay in the address).
+	 *
+	 * @param bool $active Whether any filter is set.
+	 */
+	private function filter_form( bool $active ): void {
+		$states = array(
+			''        => __( 'All results', 'performant-email-log' ),
+			'sent'    => __( 'Sent', 'performant-email-log' ),
+			'failed'  => __( 'Failed', 'performant-email-log' ),
+			'unknown' => __( 'No result', 'performant-email-log' ),
+		);
+		echo '<form method="get" class="perfmail-filters"><input type="hidden" name="page" value="' . esc_attr( Screen::SLUG ) . '"><input type="hidden" name="tab" value="log">';
+		echo '<label for="perfmail-status" class="screen-reader-text">' . esc_html__( 'Result', 'performant-email-log' ) . '</label><select name="status" id="perfmail-status">';
+		foreach ( $states as $value => $label ) {
+			printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( $this->filters['status'], $value, false ), esc_html( $label ) );
+		}
+		echo '</select> ';
+		echo '<label for="perfmail-from">' . esc_html__( 'From', 'performant-email-log' ) . '</label> <input type="date" name="from" id="perfmail-from" value="' . esc_attr( $this->filters['from'] ) . '"> ';
+		echo '<label for="perfmail-to">' . esc_html__( 'To', 'performant-email-log' ) . '</label> <input type="date" name="to" id="perfmail-to" value="' . esc_attr( $this->filters['to'] ) . '"> ';
+		echo '<label for="perfmail-s" class="screen-reader-text">' . esc_html__( 'Search recipients and subject', 'performant-email-log' ) . '</label><input type="search" name="s" id="perfmail-s" value="' . esc_attr( $this->filters['s'] ) . '"> ';
+		echo '<input type="submit" class="button" value="' . esc_attr__( 'Filter', 'performant-email-log' ) . '">';
+		if ( $active ) {
+			echo ' <a href="' . esc_url( Screen::url( 'log' ) ) . '">' . esc_html__( 'Clear filters', 'performant-email-log' ) . '</a>';
+		}
+		echo '</form>';
+	}
+
+	/**
+	 * The columns.
+	 *
+	 * @return array<string, string>
+	 */
+	public function get_columns() {
+		return array(
+			'time'    => __( 'Time', 'performant-email-log' ),
+			'to'      => __( 'To', 'performant-email-log' ),
+			'subject' => __( 'Subject', 'performant-email-log' ),
+			'result'  => __( 'Result', 'performant-email-log' ),
+			'source'  => __( 'Source', 'performant-email-log' ),
+		);
+	}
+
+	/**
+	 * The text when no row matches.
+	 */
+	public function no_items(): void {
+		echo esc_html__( 'No emails match.', 'performant-email-log' ) . ' <a href="' . esc_url( Screen::url( 'log' ) ) . '">' . esc_html__( 'Clear filters', 'performant-email-log' ) . '</a>';
+	}
+
+	/**
+	 * One cell; every value is escaped as text.
+	 *
+	 * @param array<string, string> $item        The row.
+	 * @param string                $column_name The column.
+	 */
+	public function column_default( $item, $column_name ): string {
+		switch ( $column_name ) {
+			case 'time':
+				$time = strtotime( $item['created'] . ' UTC' );
+				return esc_html( (string) wp_date( 'Y-m-d H:i:s', false === $time ? null : $time ) );
+			case 'to':
+				return esc_html( self::first_recipient( $item['recipients'] ) );
+			case 'subject':
+				return esc_html( $item['subject'] );
+			case 'result':
+				return esc_html( self::result_label( $item['status'] ) );
+			case 'source':
+				return esc_html( Source::label( $item['source'] ) );
+		}
+		return '';
+	}
+
+	/**
+	 * The first address, with "+n" for the rest.
+	 *
+	 * @param string $json The stored recipients.
+	 */
+	private static function first_recipient( string $json ): string {
+		$data = json_decode( $json, true );
+		$data = is_array( $data ) ? $data : array();
+		$all  = array_merge( (array) ( $data['to'] ?? array() ), (array) ( $data['cc'] ?? array() ), (array) ( $data['bcc'] ?? array() ) );
+		if ( ! $all ) {
+			return '';
+		}
+		$more = count( $all ) - 1 + (int) ( $data['more'] ?? 0 );
+		return (string) $all[0] . ( $more > 0 ? ' +' . $more : '' );
+	}
+
+	/**
+	 * The label of a stored result.
+	 *
+	 * @param string $status sent, failed or unknown.
+	 */
+	private static function result_label( string $status ): string {
+		if ( 'sent' === $status ) {
+			return __( 'Sent', 'performant-email-log' );
+		}
+		return 'failed' === $status ? __( 'Failed', 'performant-email-log' ) : __( 'No result', 'performant-email-log' );
+	}
+}
