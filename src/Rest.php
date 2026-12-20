@@ -8,6 +8,8 @@
 namespace Performant\EmailLog;
 
 use Performant\EmailLog\Admin\Screen;
+use Performant\EmailLog\Core\Jobs;
+use Performant\EmailLog\Jobs\CleanupJob;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -43,6 +45,15 @@ final class Rest {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( self::class, 'delete_many' ),
+				'permission_callback' => array( self::class, 'can' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/settings',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( self::class, 'save_settings' ),
 				'permission_callback' => array( self::class, 'can' ),
 			)
 		);
@@ -84,5 +95,37 @@ final class Rest {
 			return new WP_Error( 'perfmail_bad_ids', __( 'Send between 1 and 50 email ids.', 'performant-email-log' ), array( 'status' => 400 ) );
 		}
 		return new WP_REST_Response( array( 'deleted' => Log::delete( array_map( 'intval', $ids ) ) ), 200 );
+	}
+
+	/**
+	 * POST /settings: save the settings sent; unknown keys are ignored. A lowered retention_days
+	 * starts the CleanupJob at once (SPEC §8 F8).
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function save_settings( WP_REST_Request $request ) {
+		$old  = Screen::settings();
+		$new  = $old;
+		$days = $request->get_param( 'retention_days' );
+		if ( null !== $days ) {
+			$valid = ( is_int( $days ) || ( is_string( $days ) && ctype_digit( $days ) ) ) && in_array( (int) $days, Screen::RETENTION_DAYS, true );
+			if ( ! $valid ) {
+				return new WP_Error(
+					'perfmail_bad_value',
+					__( 'Choose 7, 30, 90 or 365 days.', 'performant-email-log' ),
+					array(
+						'status' => 400,
+						'field'  => 'retention_days',
+					)
+				);
+			}
+			$new['retention_days'] = (int) $days;
+		}
+		update_option( Screen::SETTINGS_OPTION, $new, true );
+		if ( $new['retention_days'] < $old['retention_days'] ) {
+			Jobs::start( CleanupJob::NAME );
+		}
+		return new WP_REST_Response( Screen::settings(), 200 );
 	}
 }

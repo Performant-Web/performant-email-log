@@ -58,3 +58,4 @@ foreach ( array( 'lab-sender', 'lab-takeover', 'lab-nested', 'lab-double', 'lab-
 	require_once "{$perfmail_lab_dir}/plugins/{$perfmail_lab_plugin}/{$perfmail_lab_plugin}.php";
 }
 require_once __DIR__ . '/LabTestCase.php';
+require_once __DIR__ . '/CleanupTestCase.php';

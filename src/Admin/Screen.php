@@ -8,6 +8,7 @@
 namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Lifecycle;
+use Performant\EmailLog\Log;
 use Performant\EmailLog\Status;
 
 /**
@@ -16,6 +17,19 @@ use Performant\EmailLog\Status;
 final class Screen {
 
 	public const SLUG = 'performant-email-log';
+
+	public const SETTINGS_OPTION = 'perfmail_settings';
+
+	/** The choices for how long the log keeps a row (SPEC §8 F8, F10). */
+	public const RETENTION_DAYS = array( 7, 30, 90, 365 );
+
+	private const DEFAULTS = array(
+		'store_bodies'   => false,
+		'retention_days' => 30,
+		'alert_email'    => false,
+		'alert_address'  => '',
+		'offer_done'     => false,
+	);
 
 	/**
 	 * Who may see the screen.
@@ -48,6 +62,25 @@ final class Screen {
 		}
 		wp_enqueue_script( 'perfmail-log', plugins_url( 'assets/js/log.js', PERFMAIL_FILE ), array( 'wp-api-fetch', 'wp-i18n' ), PERFMAIL_VERSION, true );
 		wp_set_script_translations( 'perfmail-log', 'performant-email-log' );
+		if ( isset( $_GET['tab'] ) && 'settings' === $_GET['tab'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading which tab is shown.
+			wp_enqueue_script( 'perfmail-settings', plugins_url( 'assets/js/settings.js', PERFMAIL_FILE ), array( 'wp-api-fetch', 'wp-i18n' ), PERFMAIL_VERSION, true );
+			wp_set_script_translations( 'perfmail-settings', 'performant-email-log' );
+		}
+	}
+
+	/**
+	 * The stored settings (one autoloaded option, SPEC §9) over their defaults.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function settings(): array {
+		$stored   = get_option( self::SETTINGS_OPTION, array() );
+		$settings = array_merge( self::DEFAULTS, is_array( $stored ) ? array_intersect_key( $stored, self::DEFAULTS ) : array() );
+		if ( ! in_array( (int) $settings['retention_days'], self::RETENTION_DAYS, true ) ) {
+			$settings['retention_days'] = self::DEFAULTS['retention_days'];
+		}
+		$settings['retention_days'] = (int) $settings['retention_days'];
+		return $settings;
 	}
 
 	/**
@@ -79,7 +112,7 @@ final class Screen {
 		echo Status::header( $error ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside Status.
 		self::tabs( $tab );
 		if ( 'settings' === $tab ) {
-			echo '<h2>' . esc_html__( 'Settings', 'performant-email-log' ) . '</h2>';
+			self::settings_tab();
 		} else {
 			self::log_tab( $error );
 		}
@@ -118,5 +151,36 @@ final class Screen {
 			return;
 		}
 		( new LogTable() )->render();
+	}
+
+	/**
+	 * The Settings tab: how long the log keeps emails. settings.js saves it through POST /settings.
+	 */
+	private static function settings_tab(): void {
+		$current = self::settings()['retention_days'];
+		echo '<h2>' . esc_html__( 'Settings', 'performant-email-log' ) . '</h2>';
+		echo '<div id="perfmail-settings-notice" aria-live="polite"></div>';
+		echo '<form id="perfmail-settings"><table class="form-table" role="presentation"><tr><th scope="row">';
+		echo '<label for="perfmail-retention-days">' . esc_html__( 'Keep logged emails for', 'performant-email-log' ) . '</label></th><td>';
+		echo '<select id="perfmail-retention-days" name="retention_days">';
+		foreach ( self::RETENTION_DAYS as $days ) {
+			printf(
+				'<option value="%d"%s>%s</option>',
+				(int) $days,
+				selected( $current, $days, false ),
+				/* translators: %d: number of days. */
+				esc_html( sprintf( _n( '%d day', '%d days', $days, 'performant-email-log' ), $days ) )
+			);
+		}
+		echo '</select><p class="description">' . esc_html(
+			sprintf(
+				/* translators: %s: the most emails the log keeps, e.g. 10,000. */
+				__( 'Older emails are deleted automatically once a day. The log also keeps at most %s emails.', 'performant-email-log' ),
+				number_format_i18n( Log::cap() )
+			)
+		) . '</p>';
+		echo '</td></tr></table>';
+		submit_button( __( 'Save Changes', 'performant-email-log' ) );
+		echo '</form>';
 	}
 }

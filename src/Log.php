@@ -55,7 +55,74 @@ final class Log {
 		$id   = false === $done ? null : (int) $wpdb->insert_id;
 		self::finish( $state );
 
+		if ( null !== $id && 0 === $id % 100 ) {
+			self::cap_after( $id );
+		}
 		return $id;
+	}
+
+	/**
+	 * The most rows the log keeps (SPEC §8 F8): the perfmail_max_rows filter, 10,000 by default, never under 100.
+	 */
+	public static function cap(): int {
+		return max( 100, (int) apply_filters( 'perfmail_max_rows', 10000 ) );
+	}
+
+	/**
+	 * After every hundredth insert, one DELETE of the rows past the cap. Its failure is not a failed
+	 * insert: the row was logged, and the daily trim catches up. The insert's error is kept for Capture.
+	 *
+	 * @param int $id The id just inserted.
+	 */
+	private static function cap_after( int $id ): void {
+		global $wpdb;
+
+		$state = array( $wpdb->hide_errors(), $wpdb->suppress_errors( true ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table, once per hundred emails (SPEC §10).
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id <= %d', Lifecycle::table(), $id - self::cap() ) );
+		$wpdb->show_errors( $state[0] );
+		$wpdb->suppress_errors( $state[1] );
+	}
+
+	/**
+	 * Delete up to $limit rows created before a time, oldest first.
+	 *
+	 * @param string $utc   Y-m-d H:i:s in UTC.
+	 * @param int    $limit Rows at most.
+	 * @return int How many rows were removed.
+	 */
+	public static function delete_older_than( string $utc, int $limit ): int {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; the created index covers it (SPEC §10).
+		$done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE created < %s ORDER BY id LIMIT %d', Lifecycle::table(), $utc, $limit ) );
+		self::finish( $state );
+
+		return false === $done ? 0 : (int) $done;
+	}
+
+	/**
+	 * Delete up to $limit of the oldest rows past the newest $cap.
+	 *
+	 * @param int $cap   Rows to keep.
+	 * @param int $limit Rows at most.
+	 * @return int How many rows were removed; 0 when the table holds no more than $cap.
+	 */
+	public static function trim_to( int $cap, int $limit ): int {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; the primary key covers it.
+		$edge = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i ORDER BY id DESC LIMIT 1 OFFSET %d', Lifecycle::table(), $cap ) );
+		$done = false;
+		if ( null !== $edge ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; the primary key covers it.
+			$done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id <= %d ORDER BY id LIMIT %d', Lifecycle::table(), (int) $edge, $limit ) );
+		}
+		self::finish( $state );
+
+		return false === $done ? 0 : (int) $done;
 	}
 
 	/**
