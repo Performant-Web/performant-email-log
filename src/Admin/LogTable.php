@@ -9,6 +9,7 @@ namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Causes;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\Resend;
 use Performant\EmailLog\Source;
 use Performant\EmailLog\Status;
 
@@ -163,14 +164,15 @@ final class LogTable extends \WP_List_Table {
 	 * @param array<string, string> $item The row.
 	 */
 	protected function column_time( $item ): string {
-		$delete = '<a href="#" class="perfmail-delete submitdelete" data-id="' . esc_attr( $item['id'] ) . '">' . esc_html__( 'Delete', 'performant-email-log' ) . '</a>';
-		$view   = '<a href="' . esc_url( EmailView::url( (int) $item['id'] ) ) . '">' . esc_html__( 'View', 'performant-email-log' ) . '</a>';
-		return $this->column_default( $item, 'time' ) . $this->row_actions(
-			array(
-				'view'   => $view,
-				'delete' => $delete,
-			)
-		);
+		$delete  = '<a href="#" class="perfmail-delete submitdelete" data-id="' . esc_attr( $item['id'] ) . '">' . esc_html__( 'Delete', 'performant-email-log' ) . '</a>';
+		$view    = '<a href="' . esc_url( EmailView::url( (int) $item['id'] ) ) . '">' . esc_html__( 'View', 'performant-email-log' ) . '</a>';
+		$actions = array( 'view' => $view );
+		if ( null === Resend::refusal( $item ) ) {
+			$recipients        = json_decode( $item['recipients'], true );
+			$actions['resend'] = EmailView::resend_link( (int) $item['id'], is_array( $recipients ) ? $recipients : array() );
+		}
+		$actions['delete'] = $delete;
+		return $this->column_default( $item, 'time' ) . $this->row_actions( $actions );
 	}
 
 	/**

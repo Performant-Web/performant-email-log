@@ -37,9 +37,18 @@ final class TestEmail {
 		);
 
 		Capture::next_origin( 'test' );
-		$result = (bool) wp_mail( $to, $subject, $body );
-		$id     = Capture::last_logged_id();
-		$row    = null === $id ? null : Log::get( $id );
+		return self::result( (bool) wp_mail( $to, $subject, $body ) );
+	}
+
+	/**
+	 * Describe the email wp_mail() just sent (also for Send again).
+	 *
+	 * @param bool $result What wp_mail() returned.
+	 * @return array<string, mixed> Logged: logged, id, status, cause, error, message. Not logged: logged, wp_mail, message.
+	 */
+	public static function result( bool $result ): array {
+		$id  = Capture::last_logged_id();
+		$row = null === $id ? null : Log::get( $id );
 		if ( null === $row ) {
 			return array(
 				'logged'  => false,

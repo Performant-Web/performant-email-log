@@ -171,7 +171,11 @@ class EmailViewTest extends WP_UnitTestCase {
 		remove_filter( 'query', $catch );
 		$select = implode( "\n", array_filter( $queries, static fn( $q ) => str_contains( $q, 'SELECT' ) ) );
 		$this->assertNotSame( '', $select );
-		$this->assertStringNotContainsString( 'body', $select );
-		$this->assertStringNotContainsString( 'headers', $select );
+		// Send again's has_type is an expression over the headers (SPEC §8 F6); no column of content is selected.
+		$this->assertSame( 1, preg_match( '/SELECT (.*?) FROM /s', $select, $match ) );
+		$columns = array_map( static fn( $c ) => trim( (string) preg_replace( '/^.* AS /s', '', $c ) ), explode( ', ', $match[1] ) );
+		$this->assertNotContains( 'body', $columns );
+		$this->assertNotContains( 'headers', $columns );
+		$this->assertContains( 'has_type', $columns );
 	}
 }
