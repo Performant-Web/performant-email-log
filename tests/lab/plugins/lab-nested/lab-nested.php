@@ -35,7 +35,7 @@ class Perfmail_Lab_Nested {
 			return;
 		}
 		self::$ran = true;
-		wp_mail( 'ok@lab.test', 'nested: inner', 'x' );
+		wp_mail( 'ok@lab.test', 'double: inner', 'x' );
 	}
 }
 

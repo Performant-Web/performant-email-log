@@ -34,6 +34,8 @@ if ( ! Performant\EmailLog\Requirements::are_met( PHP_VERSION, get_bloginfo( 've
 
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\EmailLog\Autoloader::register( __DIR__ . '/src' );
+// Registered when the file loads, not on plugins_loaded: a plugin that mails earlier is logged too (SPEC §8 F1).
+Performant\EmailLog\Capture::register();
 
 add_action( 'plugins_loaded', array( Performant\EmailLog\Plugin::class, 'boot' ) );
 register_activation_hook( __FILE__, array( Performant\EmailLog\Lifecycle::class, 'activate' ) );
