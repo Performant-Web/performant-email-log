@@ -152,10 +152,23 @@ final class Screen {
 	 * @param string|null $error The error from making sure of the table, if any.
 	 */
 	private static function log_tab( ?string $error ): void {
+		self::test_form();
 		if ( null !== $error ) {
 			return;
 		}
 		( new LogTable() )->render();
+	}
+
+	/**
+	 * The test email form (SPEC §8 F5): log.js sends it through POST /test and shows the answer under it.
+	 */
+	private static function test_form(): void {
+		$user = wp_get_current_user();
+		echo '<form id="perfmail-test" class="perfmail-test" data-view="' . esc_url( EmailView::url( 0 ) ) . '">';
+		echo '<p><label for="perfmail-test-to">' . esc_html__( 'Send a test email to', 'performant-email-log' ) . '</label> ';
+		printf( '<input type="email" id="perfmail-test-to" name="to" class="regular-text" value="%s" required> ', esc_attr( $user->user_email ) );
+		echo '<button type="submit" class="button">' . esc_html__( 'Send test email', 'performant-email-log' ) . '</button></p>';
+		echo '<div id="perfmail-test-result" aria-live="polite"></div></form>';
 	}
 
 	/**
