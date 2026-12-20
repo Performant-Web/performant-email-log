@@ -179,6 +179,33 @@ final class Log {
 	}
 
 	/**
+	 * How many rows of each result were created at or after a time, leaving out the alert email's own rows.
+	 *
+	 * @param string $utc Y-m-d H:i:s in UTC.
+	 * @return array{sent: int, failed: int, unknown: int}
+	 */
+	public static function counts_since( string $utc ): array {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; the status_created index covers it (SPEC §10).
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT status, COUNT(*) AS n FROM %i WHERE created >= %s AND origin <> 'alert' GROUP BY status", Lifecycle::table(), $utc ), ARRAY_A );
+		self::finish( $state );
+
+		$counts = array(
+			'sent'    => 0,
+			'failed'  => 0,
+			'unknown' => 0,
+		);
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( isset( $counts[ $row['status'] ] ) ) {
+				$counts[ $row['status'] ] = (int) $row['n'];
+			}
+		}
+		return $counts;
+	}
+
+	/**
 	 * Whether the table holds any row at all.
 	 */
 	public static function has_rows(): bool {
