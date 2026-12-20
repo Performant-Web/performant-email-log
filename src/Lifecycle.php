@@ -1,0 +1,201 @@
+<?php
+/**
+ * Activation, schema upgrades, per-site tables and uninstall.
+ *
+ * @package Performant\EmailLog
+ */
+
+namespace Performant\EmailLog;
+
+/**
+ * Owns the log table's CREATE TABLE statement (SPEC §9) and the options that describe its state.
+ */
+final class Lifecycle {
+
+	public const DB_VERSION = '1';
+
+	private const SITES_PER_PAGE = 100;
+
+	/**
+	 * The current site's log table name.
+	 */
+	public static function table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'perfmail_log';
+	}
+
+	/**
+	 * Create (dbDelta is idempotent) and verify the table on the current site.
+	 *
+	 * @return string|null The database error text, or null on success.
+	 */
+	public static function install_site(): ?string {
+		global $wpdb;
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$table   = self::table();
+		$charset = $wpdb->get_charset_collate();
+		$sql     = "CREATE TABLE {$table} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			created datetime NOT NULL,
+			status varchar(10) NOT NULL DEFAULT 'unknown',
+			origin varchar(10) NOT NULL DEFAULT 'site',
+			recipients text NOT NULL,
+			addresses text NOT NULL,
+			subject varchar(255) NOT NULL DEFAULT '',
+			from_email varchar(254) DEFAULT NULL,
+			content_type varchar(50) NOT NULL DEFAULT 'text/plain',
+			mailer varchar(50) DEFAULT NULL,
+			source varchar(100) NOT NULL DEFAULT '',
+			attachments text DEFAULT NULL,
+			cause varchar(20) DEFAULT NULL,
+			error varchar(500) DEFAULT NULL,
+			body_state varchar(10) NOT NULL DEFAULT 'off',
+			headers text DEFAULT NULL,
+			body mediumtext DEFAULT NULL,
+			resent_from bigint(20) unsigned DEFAULT NULL,
+			PRIMARY KEY  (id),
+			KEY created (created),
+			KEY status_created (status,created)
+		) {$charset};";
+
+		$wpdb->last_error = '';
+		// Our own CREATE TABLE statement.
+		dbDelta( $sql );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Verifying our own table.
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+		if ( $table !== $found ) {
+			return trim( 'Could not create the table ' . $table . '. ' . $wpdb->last_error );
+		}
+
+		update_option( 'perfmail_db_version', self::DB_VERSION, true );
+		return null;
+	}
+
+	/**
+	 * Bring the table back when it is missing.
+	 *
+	 * @return string|null The error text, or null.
+	 */
+	public static function ensure_table(): ?string {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Checking our own table.
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::table() ) ) );
+		return self::table() === $found ? null : self::install_site();
+	}
+
+	/**
+	 * Create the table on a site that never had it (no version option).
+	 */
+	public static function ensure_site(): void {
+		if ( false === get_option( 'perfmail_db_version', false ) ) {
+			self::install_site();
+		}
+	}
+
+	/**
+	 * Run the schema upgrade when an older version is recorded (admin_init).
+	 */
+	public static function maybe_upgrade(): void {
+		$version = get_option( 'perfmail_db_version', false );
+		if ( false !== $version && version_compare( (string) $version, self::DB_VERSION, '<' ) ) {
+			self::install_site();
+		}
+	}
+
+	/**
+	 * Plugin activation.
+	 *
+	 * @param bool $network_wide Whether activated for the whole network.
+	 */
+	public static function activate( bool $network_wide ): void {
+		if ( $network_wide && is_multisite() ) {
+			self::each_site( array( self::class, 'install_site' ) );
+			return;
+		}
+		self::install_site();
+	}
+
+	/**
+	 * A new site on a network where the plugin is network-active.
+	 *
+	 * @param \WP_Site $site The new site.
+	 */
+	public static function on_new_site( $site ): void {
+		if ( ! is_plugin_active_for_network( plugin_basename( PERFMAIL_FILE ) ) ) {
+			return;
+		}
+		switch_to_blog( (int) $site->blog_id );
+		self::install_site();
+		restore_current_blog();
+	}
+
+	/**
+	 * Add our table to the ones WordPress drops with a deleted site.
+	 *
+	 * @param string[] $tables Table names.
+	 * @return string[]
+	 */
+	public static function drop_tables( $tables ): array {
+		global $wpdb;
+		$tables   = (array) $tables;
+		$tables[] = $wpdb->prefix . 'perfmail_log';
+		return $tables;
+	}
+
+	/**
+	 * Uninstall: on every site, remove our data unless the owner chose to keep it.
+	 */
+	public static function uninstall(): void {
+		if ( is_multisite() ) {
+			self::each_site( array( self::class, 'uninstall_site' ) );
+			return;
+		}
+		self::uninstall_site();
+	}
+
+	/**
+	 * Uninstall the current site.
+	 */
+	public static function uninstall_site(): void {
+		global $wpdb;
+		if ( ! get_option( 'perfmail_keep_data' ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table.
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::table() ) );
+			delete_option( 'perfmail_settings' );
+		}
+		delete_option( 'perfmail_db_version' );
+		delete_option( 'perfmail_state' );
+		delete_option( 'perfmail_keep_data' );
+	}
+
+	/**
+	 * Run a callback on every site, 100 at a time.
+	 *
+	 * @param callable $callback Called under switch_to_blog().
+	 */
+	private static function each_site( callable $callback ): void {
+		$offset = 0;
+		$count  = 0;
+		do {
+			$ids   = get_sites(
+				array(
+					'fields'  => 'ids',
+					'number'  => self::SITES_PER_PAGE,
+					'offset'  => $offset,
+					'orderby' => 'id',
+					'order'   => 'ASC',
+				)
+			);
+			$count = count( $ids );
+			foreach ( $ids as $id ) {
+				switch_to_blog( (int) $id );
+				call_user_func( $callback );
+				restore_current_blog();
+			}
+			$offset += self::SITES_PER_PAGE;
+		} while ( self::SITES_PER_PAGE === $count );
+	}
+}

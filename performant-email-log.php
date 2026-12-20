@@ -36,3 +36,4 @@ require_once __DIR__ . '/src/Autoloader.php';
 Performant\EmailLog\Autoloader::register( __DIR__ . '/src' );
 
 add_action( 'plugins_loaded', array( Performant\EmailLog\Plugin::class, 'boot' ) );
+register_activation_hook( __FILE__, array( Performant\EmailLog\Lifecycle::class, 'activate' ) );
