@@ -86,6 +86,7 @@ final class Capture {
 	public static function on_wp_mail( $args ) {
 		$entry = array(
 			'id'      => null,
+			'origin'  => 'site',
 			'subject' => '',
 			'mailer'  => null,
 			'record'  => array(),
@@ -265,7 +266,8 @@ final class Capture {
 		if ( null !== $setup ) {
 			self::record_error( $setup );
 		}
-		$entry['id'] = Log::insert( $columns );
+		$entry['origin'] = $origin[0];
+		$entry['id']     = Log::insert( $columns );
 		if ( null === $entry['id'] ) {
 			self::record_error( Log::last_error() );
 		}
@@ -325,6 +327,10 @@ final class Capture {
 		if ( ! Log::set_result( $id, $fields ) ) {
 			self::record_error( Log::last_error() );
 			return;
+		}
+		if ( 'failed' === $fields['status'] ) {
+			// Called directly, not through perfmail_result, whose listener costs a row read on every email.
+			Alerts::failed( $id, (string) self::$entries[ $key ]['origin'], time() );
 		}
 		if ( ! has_action( 'perfmail_result' ) ) {
 			return;

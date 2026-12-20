@@ -405,6 +405,70 @@ final class Log {
 	}
 
 	/**
+	 * The newest failures of origin `site` above an id, newest first (the alert email, SPEC §8 F7).
+	 *
+	 * @param int $id    Only rows above this id.
+	 * @param int $limit At most this many.
+	 * @return array<int, array<string, string>> id, created, subject, cause.
+	 */
+	public static function failures_after( int $id, int $limit ): array {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; the primary key covers it; once per alert.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, created, subject, cause FROM %i WHERE id > %d AND origin = 'site' AND status = 'failed' ORDER BY id DESC LIMIT %d", Lifecycle::table(), $id, $limit ), ARRAY_A );
+		self::finish( $state );
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * How many failures of origin `site` are above an id.
+	 *
+	 * @param int $id Only rows above this id.
+	 */
+	public static function count_failures_after( int $id ): int {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; once per alert run.
+		$count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE id > %d AND origin = 'site' AND status = 'failed'", Lifecycle::table(), $id ) );
+		self::finish( $state );
+
+		return (int) $count;
+	}
+
+	/**
+	 * The creation time (UTC) of the oldest failure of origin `site` above an id, or null.
+	 *
+	 * @param int $id Only rows above this id.
+	 */
+	public static function first_failure_after( int $id ): ?string {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; once per alert.
+		$created = $wpdb->get_var( $wpdb->prepare( "SELECT created FROM %i WHERE id > %d AND origin = 'site' AND status = 'failed' ORDER BY id ASC LIMIT 1", Lifecycle::table(), $id ) );
+		self::finish( $state );
+
+		return is_string( $created ) ? $created : null;
+	}
+
+	/**
+	 * The highest row id, or 0 for an empty table.
+	 */
+	public static function max_id(): int {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; when the alert is switched on.
+		$max = $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(id) FROM %i', Lifecycle::table() ) );
+		self::finish( $state );
+
+		return (int) $max;
+	}
+
+	/**
 	 * Whether the table holds any row at all.
 	 */
 	public static function has_rows(): bool {

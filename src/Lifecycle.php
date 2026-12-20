@@ -137,10 +137,18 @@ final class Lifecycle {
 	 */
 	public static function deactivate( bool $network_wide ): void {
 		if ( $network_wide && is_multisite() ) {
-			self::each_site( array( Jobs::class, 'unschedule_all' ) );
+			self::each_site( array( self::class, 'stop_jobs' ) );
 			return;
 		}
+		self::stop_jobs();
+	}
+
+	/**
+	 * Stop every scheduled job on the current site and forget a due alert (SPEC §14).
+	 */
+	public static function stop_jobs(): void {
 		Jobs::unschedule_all();
+		Alerts::clear_due();
 	}
 
 	/**

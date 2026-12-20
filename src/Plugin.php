@@ -35,6 +35,7 @@ final class Plugin {
 		BodyPolicy::register();
 		Jobs\CleanupJob::register();
 		Jobs\PurgeJob::register();
+		Jobs\AlertJob::register();
 
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		Privacy::register();
