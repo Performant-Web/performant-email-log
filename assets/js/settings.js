@@ -26,6 +26,7 @@
 			method: 'POST',
 			data: {
 				retention_days: parseInt( form.retention_days.value, 10 ),
+				store_bodies: form.store_bodies.checked,
 			},
 		} )
 			.then( function () {

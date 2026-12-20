@@ -75,6 +75,8 @@ final class Lifecycle {
 		}
 
 		update_option( 'perfmail_db_version', self::DB_VERSION, true );
+		// Autoloaded, so reading store_bodies for each email costs no query (SPEC §10); never overwrites saved settings.
+		add_option( 'perfmail_settings', array(), '', true );
 		// SPEC §14: the daily CleanupJob and its first run.
 		Jobs::daily( CleanupJob::NAME );
 		Jobs::start( CleanupJob::NAME );

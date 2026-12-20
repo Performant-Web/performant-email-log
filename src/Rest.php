@@ -115,7 +115,7 @@ final class Rest {
 	}
 
 	/**
-	 * POST /settings: save the settings sent; unknown keys are ignored. A lowered retention_days
+	 * POST /settings: save the settings sent (retention_days, store_bodies); unknown keys are ignored. A lowered retention_days
 	 * starts the CleanupJob at once (SPEC §8 F8).
 	 *
 	 * @param WP_REST_Request $request The request.
@@ -138,6 +138,21 @@ final class Rest {
 				);
 			}
 			$new['retention_days'] = (int) $days;
+		}
+		$store = $request->get_param( 'store_bodies' );
+		if ( null !== $store ) {
+			if ( ! is_bool( $store ) ) {
+				return new WP_Error(
+					'perfmail_bad_value',
+					__( 'Send true or false.', 'performant-email-log' ),
+					array(
+						'status' => 400,
+						'field'  => 'store_bodies',
+					)
+				);
+			}
+			// Switching it off stops storing; content already stored stays (SPEC §8 F3).
+			$new['store_bodies'] = $store;
 		}
 		update_option( Screen::SETTINGS_OPTION, $new, true );
 		if ( $new['retention_days'] < $old['retention_days'] ) {

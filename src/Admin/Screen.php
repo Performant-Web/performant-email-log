@@ -155,7 +155,7 @@ final class Screen {
 	}
 
 	/**
-	 * The Settings tab: how long the log keeps emails. settings.js saves it through POST /settings.
+	 * The Settings tab: how long the log keeps emails and whether it keeps content. settings.js saves it through POST /settings.
 	 */
 	private static function settings_tab(): void {
 		$current = self::settings()['retention_days'];
@@ -182,6 +182,7 @@ final class Screen {
 		) . '</p>';
 		self::purge_button( 'all', __( 'Empty the log', 'performant-email-log' ), Log::count( array() ), __( 'The log is empty.', 'performant-email-log' ) );
 		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Message content', 'performant-email-log' ) . '</th><td>';
+		self::store_bodies_switch();
 		self::purge_button( 'bodies', __( 'Delete stored messages', 'performant-email-log' ), Log::count_content(), __( 'No message content is stored.', 'performant-email-log' ) );
 		echo '</td></tr></table>';
 		$job = PurgeJob::progress();
@@ -191,6 +192,18 @@ final class Screen {
 		);
 		submit_button( __( 'Save Changes', 'performant-email-log' ) );
 		echo '</form>';
+	}
+
+	/**
+	 * The "Keep message content" switch, with F3's warning beside it (SPEC §8 F3).
+	 */
+	private static function store_bodies_switch(): void {
+		printf(
+			'<p><label><input type="checkbox" id="perfmail-store-bodies" name="store_bodies" value="1" aria-describedby="perfmail-store-bodies-note"%s> %s</label></p>',
+			checked( ! empty( self::settings()['store_bodies'] ), true, false ),
+			esc_html__( 'Keep message content', 'performant-email-log' )
+		);
+		echo '<p class="description" id="perfmail-store-bodies-note">' . esc_html__( "Stored messages can include order details and personal information. Anyone who can read this site's database or its backups can read them. Password emails are never stored.", 'performant-email-log' ) . '</p>';
 	}
 
 	/**
