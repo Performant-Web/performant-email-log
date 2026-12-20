@@ -235,6 +235,29 @@ final class Log {
 	}
 
 	/**
+	 * One whole row for the email view: body and headers kept, recipients and attachments decoded (SPEC §8 F4).
+	 *
+	 * @param int $id Row id.
+	 * @return array<string, mixed>|null Null when there is no such row.
+	 */
+	public static function find( int $id ): ?array {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; one row, only when the email view is opened.
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Lifecycle::table(), $id ), ARRAY_A );
+		self::finish( $state );
+
+		if ( ! is_array( $row ) ) {
+			return null;
+		}
+		$row['recipients']  = self::decode( $row['recipients'] ?? null );
+		$row['attachments'] = self::decode( $row['attachments'] ?? null );
+
+		return $row;
+	}
+
+	/**
 	 * Delete rows by id, content and all; ids that don't exist are ignored.
 	 *
 	 * @param int[] $ids Row ids.
