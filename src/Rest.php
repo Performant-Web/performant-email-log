@@ -62,6 +62,7 @@ final class Rest {
 			'/purge'       => array( WP_REST_Server::CREATABLE, 'purge' ),
 			'/jobs/cancel' => array( WP_REST_Server::CREATABLE, 'cancel' ),
 			'/status'      => array( WP_REST_Server::READABLE, 'status' ),
+			'/test'        => array( WP_REST_Server::CREATABLE, 'test' ),
 		);
 		foreach ( $routes as $route => $route_args ) {
 			register_rest_route(
@@ -197,6 +198,28 @@ final class Rest {
 	 */
 	public static function cancel(): WP_REST_Response {
 		return new WP_REST_Response( array( 'cancelled' => PurgeJob::cancel() ), 200 );
+	}
+
+	/**
+	 * POST /test with `to`: sends the test email (SPEC §8 F5). The email's failure is data, not an HTTP error.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function test( WP_REST_Request $request ) {
+		$to = $request->get_param( 'to' );
+		$to = is_string( $to ) ? trim( $to ) : '';
+		if ( strlen( $to ) > 254 || ! is_email( $to ) ) {
+			return new WP_Error(
+				'perfmail_bad_address',
+				__( 'Enter one email address.', 'performant-email-log' ),
+				array(
+					'status' => 400,
+					'field'  => 'to',
+				)
+			);
+		}
+		return new WP_REST_Response( TestEmail::send( $to ), 200 );
 	}
 
 	/**

@@ -136,7 +136,7 @@ final class EmailView {
 	 *
 	 * @param array<string, mixed> $row The row.
 	 */
-	private static function result_text( array $row ): string {
+	public static function result_text( array $row ): string {
 		if ( 'failed' === $row['status'] ) {
 			return self::failure_text( $row );
 		}

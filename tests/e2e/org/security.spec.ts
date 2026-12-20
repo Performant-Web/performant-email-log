@@ -8,7 +8,7 @@ import { setPluginStatus } from '../utils/main-flow';
 // refusals: anonymous, a subscriber with their own valid nonce, and the administrator with a missing
 // or wrong one. tests/e2e/fixtures/security-probe.php lists our hooks and routes, and gives a user's
 // own nonce for an action (`nonce_for`).
-const REST: string[] = [ '/performant-email-log/v1', '/performant-email-log/v1/emails/(?P<id>\\d+)', '/performant-email-log/v1/emails/delete', '/performant-email-log/v1/settings', '/performant-email-log/v1/purge', '/performant-email-log/v1/jobs/cancel', '/performant-email-log/v1/status' ];
+const REST: string[] = [ '/performant-email-log/v1', '/performant-email-log/v1/emails/(?P<id>\\d+)', '/performant-email-log/v1/emails/delete', '/performant-email-log/v1/settings', '/performant-email-log/v1/purge', '/performant-email-log/v1/jobs/cancel', '/performant-email-log/v1/status', '/performant-email-log/v1/test' ];
 // The first entry is the namespace index WordPress adds itself (public, lists routes only).
 const DELETE_ROUTES = [
 	[ 'DELETE', '/performant-email-log/v1/emails/999999', undefined ],
@@ -17,6 +17,7 @@ const DELETE_ROUTES = [
 	[ 'POST', '/performant-email-log/v1/purge', { what: 'all' } ],
 	[ 'POST', '/performant-email-log/v1/jobs/cancel', undefined ],
 	[ 'GET', '/performant-email-log/v1/status', undefined ],
+	[ 'POST', '/performant-email-log/v1/test', { to: 'owner@lab.test' } ],
 ] as const;
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [];

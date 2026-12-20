@@ -44,6 +44,53 @@
 		}
 	} );
 
+	const testForm = document.getElementById( 'perfmail-test' );
+	if ( testForm ) {
+		const result = document.getElementById( 'perfmail-test-result' );
+		const show = function ( text, id ) {
+			result.textContent = text;
+			if ( id ) {
+				const link = document.createElement( 'a' );
+				link.href = testForm.dataset.view.replace(
+					/email=0$/,
+					'email=' + id
+				);
+				link.textContent = __(
+					'View this email',
+					'performant-email-log'
+				);
+				result.appendChild( document.createTextNode( ' ' ) );
+				result.appendChild( link );
+			}
+		};
+		testForm.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			const button = testForm.querySelector( 'button' );
+			button.disabled = true;
+			wp.apiFetch( {
+				path: '/performant-email-log/v1/test',
+				method: 'POST',
+				data: { to: testForm.elements.to.value },
+			} )
+				.then( function ( answer ) {
+					show( answer.message, answer.logged ? answer.id : 0 );
+				} )
+				.catch( function ( error ) {
+					show(
+						error && error.message
+							? error.message
+							: __(
+									'The test email could not be sent.',
+									'performant-email-log'
+								)
+					);
+				} )
+				.finally( function () {
+					button.disabled = false;
+				} );
+		} );
+	}
+
 	const form = document.getElementById( 'perfmail-list' );
 	if ( ! form ) {
 		return;

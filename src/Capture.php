@@ -60,6 +60,14 @@ final class Capture {
 	}
 
 	/**
+	 * The row id of the newest call, or null when that call was not logged (read right after wp_mail() returns).
+	 */
+	public static function last_logged_id(): ?int {
+		$last = end( self::$entries );
+		return false === $last || null === $last['id'] ? null : (int) $last['id'];
+	}
+
+	/**
 	 * Forget the entries and the pending origin (tests only: a request keeps them to its end).
 	 */
 	public static function reset(): void {
