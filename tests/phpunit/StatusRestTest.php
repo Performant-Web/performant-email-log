@@ -118,4 +118,35 @@ class StatusRestTest extends CleanupTestCase {
 			'status' => array( 'GET', '/status', array() ),
 		);
 	}
+
+	public function test_status_lists_the_stored_error_note_and_turns_green_amber(): void {
+		$this->admin();
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . \Performant\EmailLog\Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		foreach ( array( 1, 2, 3 ) as $i ) {
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				\Performant\EmailLog\Lifecycle::table(),
+				array(
+					'created'    => gmdate( 'Y-m-d H:i:s', time() - 600 ),
+					'status'     => 'sent',
+					'origin'     => 'site',
+					'recipients' => '{}',
+					'addresses'  => 'a@lab.test',
+					'subject'    => 'Hi ' . $i,
+				)
+			);
+		}
+		update_option(
+			'perfmail_state',
+			array(
+				'last_error'      => 'Disk full',
+				'last_error_time' => time(),
+			),
+			false
+		);
+		$data = $this->call( 'GET', '/status' )->get_data();
+		$this->assertSame( 'amber', $data['colour'] );
+		$this->assertSame( array( 'The last email could not be logged: Disk full' ), $data['notes'] );
+		delete_option( 'perfmail_state' );
+	}
 }

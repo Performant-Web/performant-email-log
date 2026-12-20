@@ -24,6 +24,7 @@ Performant Email Log is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* The status header shows notes under its main line: when the last email could not be logged, and when another plugin replaces WordPress's mail function. A green or grey header with a note turns amber.
 * The email view: one logged email with every stored field and a sandboxed HTML preview that makes no request and runs no script.
 * Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.
 * Retention: logged emails older than the Settings tab's "Keep logged emails for" (7, 30, 90 or 365 days; 30 by default) are deleted once a day, and the log keeps at most 10,000 emails, oldest deleted first.

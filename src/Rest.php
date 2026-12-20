@@ -203,13 +203,14 @@ final class Rest {
 	 * GET /status: the status header's main line, the 24-hour counts and a purge's progress.
 	 */
 	public static function status(): WP_REST_Response {
-		$line = Status::main_line();
+		$line  = Status::main_line();
+		$notes = Status::notes();
 		return new WP_REST_Response(
 			array(
-				'colour' => $line['colour'],
+				'colour' => Status::colour_with_notes( $line['colour'], $notes ),
 				'text'   => $line['text'],
 				'link'   => $line['link'],
-				'notes'  => array(),
+				'notes'  => array_column( $notes, 'text' ),
 				'counts' => Log::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ),
 				'job'    => PurgeJob::progress(),
 			),

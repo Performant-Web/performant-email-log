@@ -71,19 +71,127 @@ final class Status {
 	 * @param string|null $table_error The database error when the table could not be created.
 	 */
 	public static function header( ?string $table_error = null ): string {
-		$line    = self::main_line( $table_error );
-		$classes = array(
+		$line           = self::main_line( $table_error );
+		$notes          = null === $table_error ? self::notes() : array();
+		$line['colour'] = self::colour_with_notes( $line['colour'], $notes );
+		$classes        = array(
 			'red'   => array( 'notice-error', __( 'Status: failing', 'performant-email-log' ) ),
 			'amber' => array( 'notice-warning', __( 'Status: warning', 'performant-email-log' ) ),
 			'green' => array( 'notice-success', __( 'Status: OK', 'performant-email-log' ) ),
 			'grey'  => array( 'notice-info', __( 'Status: no email yet', 'performant-email-log' ) ),
 		);
-		$html    = '<div class="notice ' . esc_attr( $classes[ $line['colour'] ][0] ) . ' inline" data-perfmail-notice="' . esc_attr( $line['colour'] ) . '"><p>';
-		$html   .= '<strong class="screen-reader-text">' . esc_html( $classes[ $line['colour'] ][1] ) . '. </strong>' . esc_html( $line['text'] );
+		$html           = '<div class="notice ' . esc_attr( $classes[ $line['colour'] ][0] ) . ' inline" data-perfmail-notice="' . esc_attr( $line['colour'] ) . '"><p>';
+		$html          .= '<strong class="screen-reader-text">' . esc_html( $classes[ $line['colour'] ][1] ) . '. </strong>' . esc_html( $line['text'] );
 		if ( null !== $line['link'] ) {
 			$html .= ' <a href="' . esc_url( $line['link'] ) . '">' . esc_html( $line['link_label'] ) . '</a>';
 		}
-		return $html . '</p></div>';
+		$html .= '</p>';
+		foreach ( $notes as $note ) {
+			$html .= '<p data-perfmail-note="' . esc_attr( $note['key'] ) . '">' . esc_html( $note['text'] ) . '</p>';
+		}
+		return $html . '</div>';
+	}
+
+	/**
+	 * F10's colour rule: a green or grey main line with at least one note is amber.
+	 *
+	 * @param string                                       $colour The main line's colour.
+	 * @param array<int, array{key: string, text: string}> $notes  The notes.
+	 */
+	public static function colour_with_notes( string $colour, array $notes ): string {
+		return $notes && in_array( $colour, array( 'green', 'grey' ), true ) ? 'amber' : $colour;
+	}
+
+	/**
+	 * The notes under the main line, in F10's order.
+	 *
+	 * @param string|null $mail_file The file defining wp_mail(); null reads it from PHP.
+	 * @return array<int, array{key: string, text: string}>
+	 */
+	public static function notes( ?string $mail_file = null ): array {
+		$notes = array();
+		$error = self::write_error();
+		if ( null !== $error ) {
+			$notes[] = array(
+				'key'  => 'write_error',
+				/* translators: %s: the database or PHP error. */
+				'text' => sprintf( __( 'The last email could not be logged: %s', 'performant-email-log' ), $error ),
+			);
+		}
+		$mail_file = $mail_file ?? self::mail_function_file();
+		if ( null !== $mail_file && wp_normalize_path( $mail_file ) !== wp_normalize_path( ABSPATH . 'wp-includes/pluggable.php' ) ) {
+			$notes[] = array(
+				'key'  => 'wp_mail_replaced',
+				/* translators: %s: the name of the plugin that replaces wp_mail(). */
+				'text' => sprintf( __( "Another plugin (%s) replaces WordPress's mail function. Emails it sends may not appear here.", 'performant-email-log' ), self::owner_name( $mail_file ) ),
+			);
+		}
+		return $notes;
+	}
+
+	/**
+	 * The file that defines wp_mail().
+	 */
+	public static function mail_function_file(): ?string {
+		try {
+			$file = ( new \ReflectionFunction( 'wp_mail' ) )->getFileName();
+		} catch ( \ReflectionException $e ) {
+			unset( $e );
+			return null;
+		}
+		return false === $file ? null : $file;
+	}
+
+	/**
+	 * The stored write error, when it is newer than the newest row (F1).
+	 */
+	private static function write_error(): ?string {
+		$state = get_option( 'perfmail_state', array() );
+		$text  = is_array( $state ) ? (string) ( $state['last_error'] ?? '' ) : '';
+		$time  = is_array( $state ) ? (int) ( $state['last_error_time'] ?? 0 ) : 0;
+		if ( '' === $text || 0 === $time ) {
+			return null;
+		}
+		$newest = Log::newest_created();
+		if ( null !== $newest && strtotime( $newest . ' UTC' ) >= $time ) {
+			return null;
+		}
+		return $text;
+	}
+
+	/**
+	 * The name of the plugin whose folder or file holds a file, else the file's base name.
+	 *
+	 * @param string $file Absolute path.
+	 */
+	private static function owner_name( string $file ): string {
+		$file = wp_normalize_path( $file );
+		if ( defined( 'WPMU_PLUGIN_DIR' ) && str_starts_with( $file, trailingslashit( wp_normalize_path( WPMU_PLUGIN_DIR ) ) ) ) {
+			if ( ! function_exists( 'get_mu_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+			foreach ( get_mu_plugins() as $key => $data ) {
+				if ( trailingslashit( wp_normalize_path( WPMU_PLUGIN_DIR ) ) . $key === $file && '' !== $data['Name'] ) {
+					return $data['Name'];
+				}
+			}
+		}
+		$root = trailingslashit( wp_normalize_path( WP_PLUGIN_DIR ) );
+		if ( str_starts_with( $file, $root ) ) {
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+			$relative = substr( $file, strlen( $root ) );
+			$folder   = strtok( $relative, '/' );
+			foreach ( get_plugins() as $key => $data ) {
+				$same_file   = $key === $relative;
+				$same_folder = false !== strpos( $relative, '/' ) && 0 === strpos( $key, $folder . '/' );
+				if ( ( $same_file || $same_folder ) && '' !== $data['Name'] ) {
+					return $data['Name'];
+				}
+			}
+		}
+		return basename( $file );
 	}
 
 	/**
