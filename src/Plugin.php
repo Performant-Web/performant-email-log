@@ -36,6 +36,7 @@ final class Plugin {
 		Jobs\PurgeJob::register();
 
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+		Privacy::register();
 
 		if ( is_admin() ) {
 			add_action( 'admin_menu', array( Admin\Screen::class, 'register' ) );
