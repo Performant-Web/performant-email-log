@@ -7,6 +7,7 @@
 
 namespace Performant\EmailLog\Admin;
 
+use Performant\EmailLog\Jobs\PurgeJob;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Log;
 use Performant\EmailLog\Status;
@@ -179,8 +180,37 @@ final class Screen {
 				number_format_i18n( Log::cap() )
 			)
 		) . '</p>';
+		self::purge_button( 'all', __( 'Empty the log', 'performant-email-log' ), Log::count( array() ), __( 'The log is empty.', 'performant-email-log' ) );
+		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Message content', 'performant-email-log' ) . '</th><td>';
+		self::purge_button( 'bodies', __( 'Delete stored messages', 'performant-email-log' ), Log::count_content(), __( 'No message content is stored.', 'performant-email-log' ) );
 		echo '</td></tr></table>';
+		$job = PurgeJob::progress();
+		printf(
+			'<div id="perfmail-purge" aria-live="polite" data-running="%s"></div>',
+			esc_attr( null === $job ? '' : $job['what'] )
+		);
 		submit_button( __( 'Save Changes', 'performant-email-log' ) );
 		echo '</form>';
+	}
+
+	/**
+	 * A purge button (SPEC §8 F8): settings.js confirms with the row count and starts POST /purge.
+	 *
+	 * @param string $what  bodies or all.
+	 * @param string $label The button's text.
+	 * @param int    $rows  The rows it would change.
+	 * @param string $none  The text shown instead when there are none.
+	 */
+	private static function purge_button( string $what, string $label, int $rows, string $none ): void {
+		printf(
+			'<p><button type="button" class="button perfmail-purge" data-what="%s" data-rows="%d"%s>%s</button></p>',
+			esc_attr( $what ),
+			(int) $rows,
+			disabled( 0, $rows, false ),
+			esc_html( $label )
+		);
+		if ( 0 === $rows ) {
+			echo '<p class="description">' . esc_html( $none ) . '</p>';
+		}
 	}
 }

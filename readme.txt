@@ -25,3 +25,4 @@ Performant Email Log is in development and not yet released.
 * In development.
 * Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.
 * Retention: logged emails older than the Settings tab's "Keep logged emails for" (7, 30, 90 or 365 days; 30 by default) are deleted once a day, and the log keeps at most 10,000 emails, oldest deleted first.
+* Settings tab: "Empty the log" and "Delete stored messages", each after a confirmation that names the number of emails, run in the background 500 rows at a time with progress and a Cancel button.
