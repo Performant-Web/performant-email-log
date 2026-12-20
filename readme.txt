@@ -16,6 +16,7 @@ Performant Email Log is in development and not yet released.
 == For developers ==
 
 * Filter `perfmail_record( $record, $args )`: change `recipients`, `subject`, `attachments` or `source` before an email is logged, or return `false` to not log it. `$args` is what WordPress passed to `wp_mail`.
+* Filter `perfmail_max_rows`: the most rows the log keeps (10,000 by default; a value under 100 counts as 100).
 * Action `perfmail_result( $id, $status, $record )`: runs after a `sent` or `failed` result is saved. `$record` is the saved row as an array, without the plain address copy, the message and the header lines.
 
 == Changelog ==
@@ -23,3 +24,4 @@ Performant Email Log is in development and not yet released.
 = 0.1.0 =
 * In development.
 * Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.
+* Retention: logged emails older than the Settings tab's "Keep logged emails for" (7, 30, 90 or 365 days; 30 by default) are deleted once a day, and the log keeps at most 10,000 emails, oldest deleted first.

@@ -155,6 +155,17 @@ class LifecycleTest extends WP_UnitTestCase {
 		return $found;
 	}
 
+	public function test_activation_schedules_the_daily_cleanup_and_its_first_run() {
+		Jobs::use_runner( 'wp-cron' );
+		Jobs::unschedule_all();
+		Lifecycle::activate( false );
+		$events = $this->job_events();
+		Jobs::unschedule_all();
+		Jobs::use_runner( null );
+		$this->assertSame( 1, count( array_keys( $events, 'perfmail_job_cleanup_daily', true ) ) );
+		$this->assertSame( 1, count( array_keys( $events, 'perfmail_job_cleanup', true ) ) );
+	}
+
 	public function test_deactivation_leaves_no_job_event() {
 		Jobs::use_runner( 'wp-cron' );
 		Jobs::register( 'lifecycle', array( 'callback' => '__return_false' ) );

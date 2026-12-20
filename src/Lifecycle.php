@@ -9,6 +9,7 @@ namespace Performant\EmailLog;
 
 use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Core\Jobs;
+use Performant\EmailLog\Jobs\CleanupJob;
 
 /**
  * Owns the log table's CREATE TABLE statement (SPEC §9) and the options that describe its state.
@@ -74,6 +75,9 @@ final class Lifecycle {
 		}
 
 		update_option( 'perfmail_db_version', self::DB_VERSION, true );
+		// SPEC §14: the daily CleanupJob and its first run.
+		Jobs::daily( CleanupJob::NAME );
+		Jobs::start( CleanupJob::NAME );
 		return null;
 	}
 
