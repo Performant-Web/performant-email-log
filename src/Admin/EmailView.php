@@ -7,6 +7,7 @@
 
 namespace Performant\EmailLog\Admin;
 
+use Performant\EmailLog\Causes;
 use Performant\EmailLog\Log;
 use Performant\EmailLog\Source;
 use Performant\EmailLog\Status;
@@ -42,6 +43,7 @@ final class EmailView {
 		echo '<p><a href="' . esc_url( Screen::url( 'log' ) ) . '">' . esc_html__( 'Back to the log', 'performant-email-log' ) . '</a></p>';
 		echo '<h2>' . esc_html( '' !== $row['subject'] ? $row['subject'] : __( '(no subject)', 'performant-email-log' ) ) . '</h2>';
 		self::fields( $row );
+		self::guide( $row );
 		self::content( $row );
 	}
 
@@ -83,6 +85,21 @@ final class EmailView {
 	}
 
 	/**
+	 * The "Learn more" link of a failure's cause, when a guide exists.
+	 *
+	 * @param array<string, mixed> $row The row.
+	 */
+	private static function guide( array $row ): void {
+		if ( 'failed' !== $row['status'] || empty( $row['cause'] ) ) {
+			return;
+		}
+		$guide = Causes::get( (string) $row['cause'] )['guide'];
+		if ( null !== $guide ) {
+			echo '<p><a href="' . esc_url( $guide ) . '">' . esc_html__( 'Learn more', 'performant-email-log' ) . '</a></p>';
+		}
+	}
+
+	/**
 	 * "and n more".
 	 *
 	 * @param int $n How many recipients are not listed.
@@ -121,7 +138,7 @@ final class EmailView {
 	 */
 	private static function result_text( array $row ): string {
 		if ( 'failed' === $row['status'] ) {
-			return (string) $row['error'];
+			return self::failure_text( $row );
 		}
 		if ( 'sent' !== $row['status'] ) {
 			return Status::no_result_text();
@@ -130,6 +147,23 @@ final class EmailView {
 		$name   = 'plugin' === $mailer ? __( 'a mail plugin', 'performant-email-log' ) : ( '' === $mailer ? __( 'the mailer', 'performant-email-log' ) : $mailer );
 		/* translators: %s: the mailer's name. */
 		return sprintf( __( "WordPress handed this email to %s without an error. That doesn't prove it arrived.", 'performant-email-log' ), $name );
+	}
+
+	/**
+	 * A failure's label, cause sentence and fix, then the error word for word.
+	 *
+	 * @param array<string, mixed> $row The row.
+	 */
+	private static function failure_text( array $row ): string {
+		$error = (string) $row['error'];
+		if ( empty( $row['cause'] ) ) {
+			return $error;
+		}
+		$cause = Causes::get( (string) $row['cause'] );
+		$parts = array_filter( array( $cause['label'] . '.', $cause['cause'], $cause['fix'] ), static fn( $part ) => '.' !== $part && '' !== $part );
+		/* translators: %s: the mailer's error message, as the mailer wrote it. */
+		$parts[] = sprintf( __( 'Error: %s', 'performant-email-log' ), $error );
+		return implode( ' ', $parts );
 	}
 
 	/**

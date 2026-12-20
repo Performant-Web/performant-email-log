@@ -7,6 +7,7 @@
 
 namespace Performant\EmailLog\Admin;
 
+use Performant\EmailLog\Causes;
 use Performant\EmailLog\Log;
 use Performant\EmailLog\Source;
 use Performant\EmailLog\Status;
@@ -195,7 +196,7 @@ final class LogTable extends \WP_List_Table {
 			case 'subject':
 				return '<a href="' . esc_url( EmailView::url( (int) $item['id'] ) ) . '">' . esc_html( $item['subject'] ) . '</a>';
 			case 'result':
-				return esc_html( self::result_label( $item['status'] ) );
+				return esc_html( self::result_text( $item ) );
 			case 'source':
 				return esc_html( Source::label( $item['source'] ) );
 		}
@@ -216,6 +217,20 @@ final class LogTable extends \WP_List_Table {
 		}
 		$more = count( $all ) - 1 + (int) ( $data['more'] ?? 0 );
 		return (string) $all[0] . ( $more > 0 ? ' +' . $more : '' );
+	}
+
+	/**
+	 * The Result cell: "Failed: <cause label>" for a failure with a cause.
+	 *
+	 * @param array<string, string> $item The row.
+	 */
+	private static function result_text( array $item ): string {
+		$label = self::result_label( $item['status'] );
+		if ( 'failed' !== $item['status'] || empty( $item['cause'] ) ) {
+			return $label;
+		}
+		/* translators: 1: "Failed", 2: the label of the cause. */
+		return sprintf( __( '%1$s: %2$s', 'performant-email-log' ), $label, Causes::get( $item['cause'] )['label'] );
 	}
 
 	/**

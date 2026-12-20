@@ -41,7 +41,7 @@ final class Status {
 		if ( $failed > 0 && 0 === $sent ) {
 			/* translators: %d: how many emails failed. */
 			$text = sprintf( _n( 'No email was sent in the last 24 hours: all %d failed.', 'No email was sent in the last 24 hours: all %d failed.', $failed, 'performant-email-log' ), $failed );
-			return self::line( 'red', $text, Screen::url( 'log' ), __( 'Send a test email', 'performant-email-log' ) );
+			return self::line( 'red', $text . self::latest_cause_text(), Screen::url( 'log' ), __( 'Send a test email', 'performant-email-log' ) );
 		}
 		if ( $failed > 0 ) {
 			/* translators: 1: how many emails failed, 2: how many were logged in all. */
@@ -63,6 +63,20 @@ final class Status {
 			return self::line( 'green', $text );
 		}
 		return self::line( 'grey', Log::has_rows() ? __( 'No email was sent in the last 24 hours.', 'performant-email-log' ) : self::empty_state() );
+	}
+
+	/**
+	 * " Latest cause: <label>. <fix>" for the newest failure in the last 24 hours; empty when it has no cause.
+	 */
+	private static function latest_cause_text(): string {
+		$failure = Log::latest_failure_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		if ( null === $failure || null === $failure['cause'] || '' === $failure['cause'] ) {
+			return '';
+		}
+		$cause = Causes::get( $failure['cause'] );
+		/* translators: %s: the label of the cause, such as "Could not reach the mail server". */
+		$text = ' ' . sprintf( __( 'Latest cause: %s.', 'performant-email-log' ), $cause['label'] );
+		return '' === $cause['fix'] ? $text : $text . ' ' . $cause['fix'];
 	}
 
 	/**

@@ -331,7 +331,7 @@ final class Log {
 		$args                 = array_merge( array( Lifecycle::table() ), $args, array( $per_page, max( 0, $page - 1 ) * $per_page ) );
 		$state                = self::silence();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table; the WHERE text is built from fixed fragments with placeholders (SPEC §10).
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created, status, recipients, subject, source FROM %i' . $where . ' ORDER BY created DESC, id DESC LIMIT %d OFFSET %d', $args ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created, status, cause, recipients, subject, source FROM %i' . $where . ' ORDER BY created DESC, id DESC LIMIT %d OFFSET %d', $args ), ARRAY_A );
 		self::finish( $state );
 
 		return is_array( $rows ) ? $rows : array();
@@ -379,6 +379,26 @@ final class Log {
 			}
 		}
 		return $counts;
+	}
+
+	/**
+	 * The newest failure at or after a time, leaving out the alert email's own rows (SPEC §8 F10's red line).
+	 *
+	 * @param string $utc Y-m-d H:i:s in UTC.
+	 * @return array{cause: ?string, error: string}|null Null when there is none.
+	 */
+	public static function latest_failure_since( string $utc ): ?array {
+		global $wpdb;
+
+		$state = self::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own table; only for the red line.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT cause, error FROM %i WHERE status = 'failed' AND origin <> 'alert' AND created >= %s ORDER BY id DESC LIMIT 1", Lifecycle::table(), $utc ), ARRAY_A );
+		self::finish( $state );
+
+		return is_array( $row ) ? array(
+			'cause' => isset( $row['cause'] ) ? (string) $row['cause'] : null,
+			'error' => (string) ( $row['error'] ?? '' ),
+		) : null;
 	}
 
 	/**

@@ -151,7 +151,7 @@ class CaptureTest extends LabTestCase {
 		$this->assertCount( 2, $rows );
 		$this->assertSame( 'Outer', $rows[0]['subject'] );
 		$this->assertSame( 'failed', $rows[0]['status'] );
-		$this->assertSame( 'other', $rows[0]['cause'] );
+		$this->assertSame( 'connect', $rows[0]['cause'] );
 		$this->assertSame( 'SMTP Error: Could not connect to SMTP host.', $rows[0]['error'] );
 		$this->assertSame( 'sent', $rows[1]['status'] );
 	}
@@ -170,7 +170,7 @@ class CaptureTest extends LabTestCase {
 		$this->assertSame( 'double: inner', $rows[1]['subject'] );
 		$this->assertSame( 'failed', $rows[1]['status'] );
 		$this->assertSame( 'lab-double error', $rows[1]['error'] );
-		$this->assertSame( 'other', $rows[0]['cause'] );
+		$this->assertSame( 'connect', $rows[0]['cause'] );
 		$this->assertSame( 'other', $rows[1]['cause'] );
 	}
 
