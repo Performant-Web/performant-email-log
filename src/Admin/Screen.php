@@ -8,6 +8,7 @@
 namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Lifecycle;
+use Performant\EmailLog\Status;
 
 /**
  * One submenu under Tools, rendered by the server (SPEC §8 F10). Administrators only (Must never 8).
@@ -74,11 +75,13 @@ final class Screen {
 		$tab = isset( $_GET['tab'] ) && 'settings' === $_GET['tab'] ? 'settings' : 'log'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading which tab to show.
 
 		echo '<div class="wrap"><h1>' . esc_html__( 'Email Log', 'performant-email-log' ) . '</h1>';
+		$error = Lifecycle::ensure_site() ?? Lifecycle::ensure_table();
+		echo Status::header( $error ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside Status.
 		self::tabs( $tab );
 		if ( 'settings' === $tab ) {
 			echo '<h2>' . esc_html__( 'Settings', 'performant-email-log' ) . '</h2>';
 		} else {
-			self::log_tab();
+			self::log_tab( $error );
 		}
 		echo '</div>';
 	}
@@ -106,12 +109,12 @@ final class Screen {
 	}
 
 	/**
-	 * The Log tab: the table is made sure of first; an error replaces the list.
+	 * The Log tab: a table error replaces the list (the status header shows it).
+	 *
+	 * @param string|null $error The error from making sure of the table, if any.
 	 */
-	private static function log_tab(): void {
-		$error = Lifecycle::ensure_site() ?? Lifecycle::ensure_table();
+	private static function log_tab( ?string $error ): void {
 		if ( null !== $error ) {
-			echo '<div class="notice notice-error inline"><p>' . esc_html( $error ) . '</p></div>';
 			return;
 		}
 		( new LogTable() )->render();

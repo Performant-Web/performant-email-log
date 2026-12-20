@@ -9,6 +9,7 @@ namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Log;
 use Performant\EmailLog\Source;
+use Performant\EmailLog\Status;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -76,7 +77,7 @@ final class LogTable extends \WP_List_Table {
 		$active = array_filter( $this->filters );
 		$total  = Log::count( $this->filters );
 		if ( 0 === $total && ! $active && ! Log::has_rows() ) {
-			echo '<p>' . esc_html__( 'No email logged yet. Every email this site sends from now on appears here. Send a test email to see it work.', 'performant-email-log' ) . '</p>';
+			echo '<p>' . esc_html( Status::empty_state() ) . '</p>';
 			return;
 		}
 		$page = $page ?? $this->get_pagenum();
