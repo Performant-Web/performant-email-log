@@ -37,4 +37,16 @@ class StringsTest extends WP_UnitTestCase {
 		}
 		$this->assertGreaterThan( 20, $found );
 	}
+
+	/**
+	 * The readme is what WordPress.org shows: it must say what the plugin stores and sends (SPEC §13),
+	 * and must never say an email was delivered (Must never 9).
+	 */
+	public function test_readme_has_privacy_and_external_services_and_never_says_deliver() {
+		$readme = (string) file_get_contents( dirname( __DIR__, 2 ) . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading our own readme.
+
+		$this->assertStringNotContainsStringIgnoringCase( 'deliver', $readme );
+		$this->assertStringContainsString( "== Privacy ==\n", $readme );
+		$this->assertStringContainsString( "== External services ==\n", $readme );
+	}
 }

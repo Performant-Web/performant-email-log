@@ -11,7 +11,52 @@ Logs every email your site sends and shows which ones failed, and why. Message c
 
 == Description ==
 
-Performant Email Log is in development and not yet released.
+Performant Email Log keeps a record of every email your WordPress site sends, and shows which ones failed and why.
+
+Site owners use it to see what was sent today, what failed and why, and to be told by email when something fails. Developers and agencies use it to find out whether an email was sent at all, which plugin sent it, and what the mail server answered: one row for each email, with its source and the mailer's error.
+
+Each logged email shows when it was sent, to whom, its subject, its result and, when it failed, the mailer's error. A failure is shown with a cause and a fix beside the error message.
+
+What version 0.1 does:
+
+* Logs every email the site sends, up to 10,000 emails and 30 days by default.
+* Shows failed emails with a cause and a fix.
+* Keeps message content, only when you switch "Keep message content" on.
+* Search, filters, a view of each email, and delete.
+* Sends a test email from the Log tab to an address you choose.
+* Sends a logged email again, when its content was stored whole and it had no attachments and 50 recipients at most. You confirm first, and the recipients are named.
+* Emails you a failure alert, only when you switch it on.
+* Deletes old emails automatically, caps the number of logged emails, and has "Empty the log".
+* Works with WordPress's personal-data export and erase tools.
+* Has WP-CLI commands, and a Copy diagnostics block for support.
+
+What it does not do:
+
+* It does not send email and does not replace a mail plugin. It records what WordPress sends through whatever the site already uses, and stores no mail server password.
+* It does not check that an email arrived. It records only that the mailer accepted the email.
+* It does not try failed emails again automatically.
+
+== Privacy ==
+
+For each logged email the plugin stores when it was sent, the recipients' addresses (To, Cc and Bcc), the subject, the From address, the names of any attachment files, the result and the mailer's error when it failed.
+
+With "Keep message content" on, it also stores the body and the header lines of each email. These can hold anything the site wrote to that person. The plugin stores no user ID and no name except inside those stored header lines, and no IP address.
+
+Logged emails are deleted once they are older than the number of days you choose on the Settings tab (7, 30, 90 or 365; 30 by default). The log keeps at most 10,000 emails, and the oldest are deleted first. "Delete stored messages" removes stored content and keeps the rest of each row.
+
+Nothing leaves the site. The plugin sends no data to its authors or to any other service.
+
+Tools → Export Personal Data and Tools → Erase Personal Data cover the log. Each finds the logged emails that name an email address. The export includes a message only when that address was its only recipient.
+
+== External services ==
+
+This plugin connects to no external service. It makes no HTTP request, loads nothing from another host, and sends nothing to its authors.
+
+It creates three emails itself, all through the site's own mailer:
+
+* The test email, when you press "Send test email": to the address you typed.
+* A repeat of a logged email, when you press "Send again" and confirm it: to that email's original To, Cc and Bcc recipients.
+* The failure alert, only while "Email me when an email fails" is on: to the address you set, at most one an hour.
 
 == Frequently Asked Questions ==
 
