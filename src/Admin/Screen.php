@@ -114,6 +114,10 @@ final class Screen {
 		self::tabs( $tab );
 		if ( 'settings' === $tab ) {
 			self::settings_tab();
+		} elseif ( isset( $_GET['email'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading which email to show.
+			if ( null === $error ) {
+				EmailView::render( sanitize_text_field( wp_unslash( (string) $_GET['email'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			}
 		} else {
 			self::log_tab( $error );
 		}

@@ -163,7 +163,13 @@ final class LogTable extends \WP_List_Table {
 	 */
 	protected function column_time( $item ): string {
 		$delete = '<a href="#" class="perfmail-delete submitdelete" data-id="' . esc_attr( $item['id'] ) . '">' . esc_html__( 'Delete', 'performant-email-log' ) . '</a>';
-		return $this->column_default( $item, 'time' ) . $this->row_actions( array( 'delete' => $delete ) );
+		$view   = '<a href="' . esc_url( EmailView::url( (int) $item['id'] ) ) . '">' . esc_html__( 'View', 'performant-email-log' ) . '</a>';
+		return $this->column_default( $item, 'time' ) . $this->row_actions(
+			array(
+				'view'   => $view,
+				'delete' => $delete,
+			)
+		);
 	}
 
 	/**
@@ -187,7 +193,7 @@ final class LogTable extends \WP_List_Table {
 			case 'to':
 				return esc_html( self::first_recipient( $item['recipients'] ) );
 			case 'subject':
-				return esc_html( $item['subject'] );
+				return '<a href="' . esc_url( EmailView::url( (int) $item['id'] ) ) . '">' . esc_html( $item['subject'] ) . '</a>';
 			case 'result':
 				return esc_html( self::result_label( $item['status'] ) );
 			case 'source':

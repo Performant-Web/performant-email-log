@@ -89,7 +89,7 @@ final class Status {
 	/**
 	 * F2's text for the No result state.
 	 */
-	private static function no_result_text(): string {
+	public static function no_result_text(): string {
 		return __( "The request ended before WordPress reported a result. Usual causes: the connection to the mail server timed out, PHP ran out of time or memory, or a mail plugin that doesn't report its result. Send a test email to see which.", 'performant-email-log' );
 	}
 
