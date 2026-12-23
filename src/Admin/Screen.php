@@ -10,6 +10,7 @@ namespace Performant\EmailLog\Admin;
 use Performant\EmailLog\Jobs\PurgeJob;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use Performant\EmailLog\Status;
 
 /**
@@ -257,10 +258,10 @@ final class Screen {
 				number_format_i18n( Log::cap() )
 			)
 		) . '</p>';
-		self::purge_button( 'all', __( 'Empty the log', 'performant-email-log' ), Log::count( array() ), __( 'The log is empty.', 'performant-email-log' ) );
+		self::purge_button( 'all', __( 'Empty the log', 'performant-email-log' ), LogQuery::count( array() ), __( 'The log is empty.', 'performant-email-log' ) );
 		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Message content', 'performant-email-log' ) . '</th><td>';
 		self::store_bodies_switch();
-		self::purge_button( 'bodies', __( 'Delete stored messages', 'performant-email-log' ), Log::count_content(), __( 'No message content is stored.', 'performant-email-log' ) );
+		self::purge_button( 'bodies', __( 'Delete stored messages', 'performant-email-log' ), LogQuery::count_content(), __( 'No message content is stored.', 'performant-email-log' ) );
 		$settings = self::settings();
 		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Failure alert', 'performant-email-log' ) . '</th><td>';
 		self::alert_fields( 'perfmail-', ! empty( $settings['alert_email'] ), '' !== $settings['alert_address'] ? (string) $settings['alert_address'] : wp_get_current_user()->user_email );

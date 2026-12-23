@@ -11,10 +11,11 @@ use Performant\EmailLog\Admin\EmailView;
 use Performant\EmailLog\Admin\Screen;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use WP_UnitTestCase;
 
 /**
- * Covers src/Admin/EmailView.php and Log::find().
+ * Covers src/Admin/EmailView.php and LogQuery::find().
  */
 class EmailViewTest extends WP_UnitTestCase {
 
@@ -167,7 +168,7 @@ class EmailViewTest extends WP_UnitTestCase {
 			return $sql;
 		};
 		add_filter( 'query', $catch );
-		Log::list( array(), 1, 50 );
+		LogQuery::list( array(), 1, 50 );
 		remove_filter( 'query', $catch );
 		$select = implode( "\n", array_filter( $queries, static fn( $q ) => str_contains( $q, 'SELECT' ) ) );
 		$this->assertNotSame( '', $select );

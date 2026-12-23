@@ -10,6 +10,7 @@ namespace Performant\EmailLog\Jobs;
 use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Core\Jobs;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 
 /**
  * 500 rows a batch, 20 seconds a run. The total is counted once at start; done and total are kept in
@@ -63,7 +64,7 @@ final class PurgeJob {
 		if ( null !== self::busy() ) {
 			return null;
 		}
-		$total = 'bodies' === $what ? Log::count_content() : Log::count( array() );
+		$total = 'bodies' === $what ? LogQuery::count_content() : LogQuery::count( array() );
 		Jobs::set_progress( self::NAMES[ $what ], 0, $total );
 		Jobs::start( self::NAMES[ $what ] );
 		return $total;

@@ -11,7 +11,7 @@ use Performant\EmailLog\Admin\EmailView;
 use Performant\EmailLog\Admin\LogTable;
 use Performant\EmailLog\Causes;
 use Performant\EmailLog\Lifecycle;
-use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use Performant\EmailLog\Status;
 
 /**
@@ -46,7 +46,7 @@ class CausesTest extends LabTestCase {
 	private function newest(): array {
 		global $wpdb;
 		$id = (int) $wpdb->get_var( 'SELECT MAX(id) FROM ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
-		return Log::find( $id );
+		return LogQuery::find( $id );
 	}
 
 	/**

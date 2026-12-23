@@ -75,7 +75,7 @@ final class Privacy {
 				'done' => true,
 			);
 		}
-		$rows  = Log::matching( $address, self::PAGE, ( max( 1, (int) $page ) - 1 ) * self::PAGE );
+		$rows  = LogQuery::matching( $address, self::PAGE, ( max( 1, (int) $page ) - 1 ) * self::PAGE );
 		$items = array();
 		foreach ( $rows as $row ) {
 			$items[] = array(
@@ -101,7 +101,7 @@ final class Privacy {
 	public static function erase( $email, $page = 1 ): array {
 		unset( $page );
 		$address = self::address( $email );
-		$ids     = '' === $address ? array() : Log::matching_ids( $address, self::PAGE );
+		$ids     = '' === $address ? array() : LogQuery::matching_ids( $address, self::PAGE );
 		$removed = $ids ? Log::delete( $ids ) : 0;
 		if ( $removed > 0 ) {
 			// The count only: never the address (SPEC Must never 8).
@@ -139,7 +139,7 @@ final class Privacy {
 	/**
 	 * The export's name/value pairs for one row. Header lines are never read, so never exported.
 	 *
-	 * @param array<string, string|null> $row     A row from Log::matching().
+	 * @param array<string, string|null> $row     A row from LogQuery::matching().
 	 * @param string                     $address The address asked for.
 	 * @return array<int, array{name: string, value: string}>
 	 */

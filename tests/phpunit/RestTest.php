@@ -9,6 +9,7 @@ namespace Performant\EmailLog\Tests;
 
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -55,7 +56,7 @@ class RestTest extends WP_UnitTestCase {
 	}
 
 	private function remaining(): int {
-		return Log::count( array() );
+		return LogQuery::count( array() );
 	}
 
 	public function test_fixture_has_ids(): void {
@@ -68,8 +69,8 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array( 'deleted' => 1 ), $response->get_data() );
 		$this->assertSame( 39, $this->remaining() );
-		$this->assertNull( Log::get( $this->ids[0] ) );
-		$this->assertNotNull( Log::get( $this->ids[1] ) );
+		$this->assertNull( LogQuery::get( $this->ids[0] ) );
+		$this->assertNotNull( LogQuery::get( $this->ids[1] ) );
 	}
 
 	public function test_unknown_id_is_404(): void {
@@ -84,8 +85,8 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array( 'deleted' => 3 ), $response->get_data() );
 		$this->assertSame( 37, $this->remaining() );
-		$this->assertNull( Log::get( $this->ids[3] ) );
-		$this->assertNotNull( Log::get( $this->ids[5] ) );
+		$this->assertNull( LogQuery::get( $this->ids[3] ) );
+		$this->assertNotNull( LogQuery::get( $this->ids[5] ) );
 	}
 
 	/**

@@ -7,6 +7,8 @@
 
 namespace Performant\EmailLog\Tests;
 
+use Performant\EmailLog\LogQuery;
+
 use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Core\Jobs;
 use Performant\EmailLog\Jobs\PurgeJob;
@@ -15,7 +17,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * Covers src/Jobs/PurgeJob.php, Log::count_content(), remove_content(), delete_batch() and the routes.
+ * Covers src/Jobs/PurgeJob.php, LogQuery::count_content(), remove_content(), delete_batch() and the routes.
  */
 class PurgeTest extends CleanupTestCase {
 

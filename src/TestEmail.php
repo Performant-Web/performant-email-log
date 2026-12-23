@@ -48,7 +48,7 @@ final class TestEmail {
 	 */
 	public static function result( bool $result ): array {
 		$id  = Capture::last_logged_id();
-		$row = null === $id ? null : Log::get( $id );
+		$row = null === $id ? null : LogQuery::get( $id );
 		if ( null === $row ) {
 			return array(
 				'logged'  => false,

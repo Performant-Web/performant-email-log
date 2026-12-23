@@ -10,6 +10,7 @@ namespace Performant\EmailLog\Tests;
 use Performant\EmailLog\Cli;
 use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 
 /**
  * Covers src/Cli.php with the WP-CLI output and exit layer replaced.
@@ -122,14 +123,14 @@ class CliTest extends CleanupTestCase {
 		$this->age_row( $ids[1], 29 );
 		$this->assertSame( 0, $this->run_cli( 'prune', array(), array( 'days' => '30' ) ) );
 		$this->assertSame( array( 'Deleted 1 logged emails.' ), $this->lines );
-		$this->assertNull( Log::get( $ids[0] ) );
-		$this->assertNotNull( Log::get( $ids[1] ) );
+		$this->assertNull( LogQuery::get( $ids[0] ) );
+		$this->assertNotNull( LogQuery::get( $ids[1] ) );
 	}
 
 	public function test_prune_all_empties_the_log(): void {
 		$this->log( 1200 );
 		$this->assertSame( 0, $this->run_cli( 'prune', array(), array( 'all' => true ) ) );
-		$this->assertSame( 0, Log::count( array() ) );
+		$this->assertSame( 0, LogQuery::count( array() ) );
 		$this->assertSame( array( 'Deleted 1200 logged emails.' ), $this->lines );
 	}
 

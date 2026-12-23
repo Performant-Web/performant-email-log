@@ -9,7 +9,7 @@ namespace Performant\EmailLog\Tests;
 
 use Performant\EmailLog\Capture;
 use Performant\EmailLog\Lifecycle;
-use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use WP_REST_Request;
 
 /**
@@ -53,9 +53,9 @@ class TestEmailTest extends LabTestCase {
 		$data     = $response->get_data();
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertCount( 1, perfmail_lab_sent() );
-		$rows = Log::list( array(), 1, 10 );
+		$rows = LogQuery::list( array(), 1, 10 );
 		$this->assertCount( 1, $rows );
-		$this->assertSame( 'test', Log::find( (int) $rows[0]['id'] )['origin'] );
+		$this->assertSame( 'test', LogQuery::find( (int) $rows[0]['id'] )['origin'] );
 		$this->assertSame( 'sent', $rows[0]['status'] );
 		$this->assertTrue( $data['logged'] );
 		$this->assertSame( (int) $rows[0]['id'], $data['id'] );
@@ -65,7 +65,7 @@ class TestEmailTest extends LabTestCase {
 
 	public function test_a_failing_address_shows_the_cause_and_fix(): void {
 		$data = $this->post( 'connect@lab.test' )->get_data();
-		$rows = Log::list( array(), 1, 10 );
+		$rows = LogQuery::list( array(), 1, 10 );
 		$this->assertSame( 'failed', $rows[0]['status'] );
 		$this->assertSame( 'connect', $rows[0]['cause'] );
 		$this->assertSame( 'failed', $data['status'] );
@@ -83,7 +83,7 @@ class TestEmailTest extends LabTestCase {
 			$this->assertSame( 'to', $response->get_data()['data']['field'] );
 		}
 		$this->assertCount( 0, perfmail_lab_sent() );
-		$this->assertSame( 0, Log::count( array() ) );
+		$this->assertSame( 0, LogQuery::count( array() ) );
 	}
 
 	public function test_without_the_table_the_answer_says_it_was_not_logged(): void {

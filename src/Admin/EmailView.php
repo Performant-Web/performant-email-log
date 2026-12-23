@@ -8,7 +8,7 @@
 namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Causes;
-use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use Performant\EmailLog\Resend;
 use Performant\EmailLog\Source;
 use Performant\EmailLog\Status;
@@ -36,7 +36,7 @@ final class EmailView {
 	 * @param string $raw The `email` value from the address.
 	 */
 	public static function render( string $raw ): void {
-		$row = ctype_digit( $raw ) && (int) $raw > 0 ? Log::find( (int) $raw ) : null;
+		$row = ctype_digit( $raw ) && (int) $raw > 0 ? LogQuery::find( (int) $raw ) : null;
 		if ( null === $row ) {
 			echo '<p>' . esc_html__( 'This email is no longer in the log.', 'performant-email-log' ) . ' <a href="' . esc_url( Screen::url( 'log' ) ) . '">' . esc_html__( 'Back to the log', 'performant-email-log' ) . '</a></p>';
 			return;

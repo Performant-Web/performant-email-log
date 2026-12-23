@@ -282,7 +282,7 @@ final class Rest {
 				'text'   => $line['text'],
 				'link'   => $line['link'],
 				'notes'  => array_column( $notes, 'text' ),
-				'counts' => Log::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ),
+				'counts' => LogQuery::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ),
 				'job'    => PurgeJob::progress(),
 			),
 			200

@@ -9,6 +9,7 @@ namespace Performant\EmailLog\Tests;
 
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use WP_UnitTestCase;
 
 /**
@@ -152,7 +153,7 @@ class LogTest extends WP_UnitTestCase {
 		$columns['attachments'] = '["report.pdf"]';
 		$id                     = Log::insert( $columns );
 
-		$record = Log::get( $id );
+		$record = LogQuery::get( $id );
 
 		$this->assertSame( $id, (int) $record['id'] );
 		$this->assertSame( 'unknown', $record['status'] );
@@ -181,11 +182,11 @@ class LogTest extends WP_UnitTestCase {
 		$row = $this->stored( $id );
 		$this->assertNull( $row['from_email'] );
 		$this->assertNull( $row['attachments'] );
-		$this->assertSame( array(), Log::get( $id )['attachments'] );
+		$this->assertSame( array(), LogQuery::get( $id )['attachments'] );
 	}
 
 	public function test_get_of_a_missing_id_is_null() {
-		$this->assertNull( Log::get( 999999 ) );
+		$this->assertNull( LogQuery::get( 999999 ) );
 	}
 
 	public function test_insert_with_the_table_dropped_returns_null_and_prints_nothing() {

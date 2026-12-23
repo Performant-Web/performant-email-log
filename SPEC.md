@@ -356,7 +356,7 @@ WP-CLI (a person at the shell counts as the owner):
 
 ## 9. Design
 
-- **Components** (18, one job each; CORE excluded): `Capture` (the five mail hooks, the in-memory list, the catch-all), `Message` (arguments to a record: recipients, subject, attachments), `Source` (which plugin, theme or core file called), `BodyPolicy` (whether and how much content is stored; the two password-email filters), `Log` (the table: insert, result, list queries, counts, delete, the cap), `Causes` (error to cause key, label, fix, guide link), `Alerts` (when an alert is due; the alert state), `TestEmail`, `Resend`, `Privacy` (exporter, eraser, policy text), `Jobs` (the job definitions on CORE C5: `CleanupJob`, `AlertJob`, `PurgeJob`), `Admin\Screen` (the two tabs, the card, the settings), `Admin\LogTable` (the list, filters and search), `Admin\EmailView` (one email and its sandboxed preview), `Rest` (the routes), `Status` (the status header, the diagnostics block's content), `Cli`, `Lifecycle` (activation, migrations, per-site tables, uninstall).
+- **Components** (19, one job each; CORE excluded): `Capture` (the five mail hooks, the in-memory list, the catch-all), `Message` (arguments to a record: recipients, subject, attachments), `Source` (which plugin, theme or core file called), `BodyPolicy` (whether and how much content is stored; the two password-email filters), `Log` (the table's writes: insert, result, delete, the cap), `LogQuery` (read-only queries of the table: one row, the list, counts, failures, privacy matches), `Causes` (error to cause key, label, fix, guide link), `Alerts` (when an alert is due; the alert state), `TestEmail`, `Resend`, `Privacy` (exporter, eraser, policy text), `Jobs` (the job definitions on CORE C5: `CleanupJob`, `AlertJob`, `PurgeJob`), `Admin\Screen` (the two tabs, the card, the settings), `Admin\LogTable` (the list, filters and search), `Admin\EmailView` (one email and its sandboxed preview), `Rest` (the routes), `Status` (the status header, the diagnostics block's content), `Cli`, `Lifecycle` (activation, migrations, per-site tables, uninstall).
 - **CORE:** C1, C2, C3, C4, C5, C6, C8, C12, C13. C7 (safe HTTP) is not used: the plugin makes no HTTP request. How CORE reaches this repo is settled when the repo is created. No third-party library is bundled.
 - **The mail hooks are the only integration.** The plugin reads no other plugin's options, tables or classes (STANDARDS N9); it works with a mail plugin because that plugin sends through `wp_mail()`.
 - **Table** `{prefix}perfmail_log`, cap 10,000 rows (`perfmail_max_rows`):
@@ -419,7 +419,8 @@ No transient is used. The in-memory list of entries in `Capture` lives for one r
 | --- | --- | --- |
 | `src/Capture.php`, `src/Message.php`, `src/Source.php` | F1, F2, F3, F5, F6, F7 | administrator; any visitor whose action sends an email (the lost-password form) |
 | `src/BodyPolicy.php` | F3, F6 | administrator, logged-out visitor (lost password) |
-| `src/Log.php` | F1, F2, F4, F6, F7, F8, F9, F10 | administrator |
+| `src/Log.php` | F1, F2, F4, F8 | administrator |
+| `src/LogQuery.php` | F4, F6, F7, F8, F9, F10 | administrator |
 | `src/Causes.php` | F2, F5, F7, F10 | administrator |
 | `src/Alerts.php` | F7 | administrator |
 | `src/TestEmail.php` | F5 | administrator, shell user |

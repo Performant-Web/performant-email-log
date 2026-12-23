@@ -22,7 +22,7 @@ final class Resend {
 	/**
 	 * Why a row can't be sent again: the `reason` of F6's first matching line, or null when it can be.
 	 *
-	 * @param array<string, mixed> $row A row from Log::find(), or from Log::list() (JSON columns as text, `has_type` for the headers).
+	 * @param array<string, mixed> $row A row from LogQuery::find(), or from LogQuery::list() (JSON columns as text, `has_type` for the headers).
 	 */
 	public static function refusal( array $row ): ?string {
 		$recipients  = self::json( $row['recipients'] ?? array() );
@@ -71,7 +71,7 @@ final class Resend {
 	 * @return array<string, mixed>|WP_Error TestEmail::result()'s array; a WP_Error for no such row (404) or a refusal (409).
 	 */
 	public static function send( int $id ) {
-		$row = Log::find( $id );
+		$row = LogQuery::find( $id );
 		if ( null === $row ) {
 			return new WP_Error( 'perfmail_not_found', __( 'That email is not in the log.', 'performant-email-log' ), array( 'status' => 404 ) );
 		}
