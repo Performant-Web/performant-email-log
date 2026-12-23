@@ -20,7 +20,7 @@ final class Jobs {
 
 	private const HOOK_PREFIX = 'perfmail_job_';
 
-	private const GROUP = 'perfmail';
+	public const GROUP = 'perfmail';
 
 	private const DEFAULT_TIME_LIMIT = 20;
 

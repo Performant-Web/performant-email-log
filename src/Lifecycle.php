@@ -205,6 +205,7 @@ final class Lifecycle {
 			Events::uninstall();
 		}
 		Jobs::unschedule_all();
+		self::forget_scheduler_group();
 		delete_option( Jobs::STATE_OPTION );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Our own lock options, one per job name.
 		$locks = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( Jobs::LOCK_PREFIX ) . '%' ) );
@@ -214,6 +215,32 @@ final class Lifecycle {
 		delete_option( 'perfmail_db_version' );
 		delete_option( 'perfmail_state' );
 		delete_option( 'perfmail_keep_data' );
+	}
+
+	/**
+	 * Remove our Action Scheduler group, with the actions and log lines filed under it.
+	 *
+	 * Action Scheduler cancels what we unschedule but keeps the rows and the group name, so the
+	 * "perfmail" prefix would outlive the plugin (QUALITY §3.1). Straight SQL, because the
+	 * scheduler's functions are not always loaded when WordPress runs uninstall.php.
+	 */
+	private static function forget_scheduler_group(): void {
+		global $wpdb;
+		$groups = $wpdb->prefix . 'actionscheduler_groups';
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		if ( $groups !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $groups ) ) ) ) {
+			return;
+		}
+		$group_id = $wpdb->get_var( $wpdb->prepare( 'SELECT group_id FROM %i WHERE slug = %s', $groups, Jobs::GROUP ) );
+		if ( null === $group_id ) {
+			return;
+		}
+		$actions = $wpdb->prefix . 'actionscheduler_actions';
+		$logs    = $wpdb->prefix . 'actionscheduler_logs';
+		$wpdb->query( $wpdb->prepare( 'DELETE l FROM %i l INNER JOIN %i a ON a.action_id = l.action_id WHERE a.group_id = %d', $logs, $actions, $group_id ) );
+		$wpdb->delete( $actions, array( 'group_id' => (int) $group_id ), array( '%d' ) );
+		$wpdb->delete( $groups, array( 'group_id' => (int) $group_id ), array( '%d' ) );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
