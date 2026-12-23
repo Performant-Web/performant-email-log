@@ -10,10 +10,11 @@ namespace Performant\EmailLog\Tests;
 use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use Performant\EmailLog\Privacy;
 
 /**
- * Covers src/Privacy.php, Log::matching() and Log::matching_ids().
+ * Covers src/Privacy.php, LogQuery::matching() and LogQuery::matching_ids().
  */
 class PrivacyTest extends CleanupTestCase {
 
@@ -116,10 +117,10 @@ class PrivacyTest extends CleanupTestCase {
 			),
 			$result
 		);
-		$this->assertNull( Log::get( $ids[0] ) );
-		$this->assertNull( Log::get( $ids[1] ) );
-		$this->assertNull( Log::get( $ids[2] ) );
-		$this->assertNotNull( Log::get( $ids[3] ) );
+		$this->assertNull( LogQuery::get( $ids[0] ) );
+		$this->assertNull( LogQuery::get( $ids[1] ) );
+		$this->assertNull( LogQuery::get( $ids[2] ) );
+		$this->assertNotNull( LogQuery::get( $ids[3] ) );
 		$events = $this->erase_events();
 		$this->assertCount( 1, $events );
 		$this->assertSame( 3, $events[0]['data']['rows'] );
@@ -129,7 +130,7 @@ class PrivacyTest extends CleanupTestCase {
 	public function test_an_upper_case_address_is_erased(): void {
 		$this->row( array( 'to' => array( 'ann@lab.test' ) ) );
 		$this->assertTrue( Privacy::erase( ' ANN@LAB.TEST ', 1 )['items_removed'] );
-		$this->assertFalse( Log::has_rows() );
+		$this->assertFalse( LogQuery::has_rows() );
 	}
 
 	public function test_1200_matching_rows_take_three_eraser_calls(): void {
@@ -141,7 +142,7 @@ class PrivacyTest extends CleanupTestCase {
 			$done[] = $result['done'];
 		}
 		$this->assertSame( array( false, false, true ), $done );
-		$this->assertFalse( Log::has_rows() );
+		$this->assertFalse( LogQuery::has_rows() );
 		$this->assertSame( array( 500, 500, 200 ), array_map( static fn( array $e ): int => $e['data']['rows'], array_reverse( $this->erase_events() ) ) );
 	}
 

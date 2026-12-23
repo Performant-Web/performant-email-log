@@ -35,7 +35,7 @@ final class Status {
 			/* translators: %s: the database error. */
 			return self::line( 'red', sprintf( __( "The plugin's table could not be created: %s", 'performant-email-log' ), $table_error ) );
 		}
-		$counts = Log::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		$counts = LogQuery::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
 		$sent   = $counts['sent'];
 		$failed = $counts['failed'];
 		$none   = $counts['unknown'];
@@ -65,14 +65,14 @@ final class Status {
 			}
 			return self::line( 'green', $text );
 		}
-		return self::line( 'grey', Log::has_rows() ? __( 'No email was sent in the last 24 hours.', 'performant-email-log' ) : self::empty_state() );
+		return self::line( 'grey', LogQuery::has_rows() ? __( 'No email was sent in the last 24 hours.', 'performant-email-log' ) : self::empty_state() );
 	}
 
 	/**
 	 * " Latest cause: <label>. <fix>" for the newest failure in the last 24 hours; empty when it has no cause.
 	 */
 	private static function latest_cause_text(): string {
-		$failure = Log::latest_failure_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		$failure = LogQuery::latest_failure_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
 		if ( null === $failure || null === $failure['cause'] || '' === $failure['cause'] ) {
 			return '';
 		}
@@ -178,7 +178,7 @@ final class Status {
 		if ( '' === $text || 0 === $time ) {
 			return null;
 		}
-		$newest = Log::newest_created();
+		$newest = LogQuery::newest_created();
 		if ( null !== $newest && strtotime( $newest . ' UTC' ) >= $time ) {
 			return null;
 		}
@@ -265,7 +265,7 @@ final class Status {
 	private static function facts( ?array $notes ): array {
 		global $wpdb;
 		self::prime_options();
-		$size     = Log::counts_by_cause_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		$size     = LogQuery::counts_by_cause_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
 		$by_cause = $size['recent'];
 		$settings = Screen::settings();
 		$state    = get_option( 'perfmail_state', array() );

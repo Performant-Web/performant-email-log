@@ -13,7 +13,7 @@ use Performant\EmailLog\Capture;
 use Performant\EmailLog\Core\Jobs;
 use Performant\EmailLog\Jobs\AlertJob;
 use Performant\EmailLog\Lifecycle;
-use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 
 /**
  * Covers src/Alerts.php, src/Jobs/AlertJob.php and their calls from Capture and Lifecycle.
@@ -197,7 +197,7 @@ class AlertsTest extends LabTestCase {
 		$this->fail_at( $this->ten );
 		$this->run_job( $this->ten + 300 );
 
-		$row = Log::find( (int) Capture::last_logged_id() );
+		$row = LogQuery::find( (int) Capture::last_logged_id() );
 		$this->assertSame( 'alert', $row['origin'] );
 		$this->assertSame( 'failed', $row['status'] );
 		$this->assertNotEmpty( Alerts::state()['alert_error'] );

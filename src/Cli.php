@@ -72,7 +72,7 @@ final class Cli {
 			'to'     => $this->date( $assoc['before'] ?? '', 'before' ),
 		);
 		$this->ready_or_fail();
-		$rows = Log::list( $filters, 1, $limit );
+		$rows = LogQuery::list( $filters, 1, $limit );
 		if ( '' !== Log::last_error() ) {
 			self::fail( Log::last_error(), 1 );
 		}
@@ -132,7 +132,7 @@ final class Cli {
 			self::fail( 'Use --days or --all, not both.', 2 );
 		}
 		$this->ready_or_fail();
-		$before = Log::count( array() );
+		$before = LogQuery::count( array() );
 		if ( $all ) {
 			$this->delete_all();
 		} elseif ( null !== $days ) {
@@ -140,7 +140,7 @@ final class Cli {
 		} else {
 			CleanupJob::run( PHP_FLOAT_MAX );
 		}
-		self::out( sprintf( 'Deleted %d logged emails.', $before - Log::count( array() ) ) );
+		self::out( sprintf( 'Deleted %d logged emails.', $before - LogQuery::count( array() ) ) );
 	}
 
 	/**
@@ -154,7 +154,7 @@ final class Cli {
 		$error  = $this->ready();
 		$main   = Status::main_line( $error );
 		$notes  = Status::notes();
-		$counts = Log::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		$counts = LogQuery::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
 		self::out( Status::colour_with_notes( $main['colour'], $notes ) . ': ' . $main['text'] );
 		foreach ( $notes as $note ) {
 			self::out( $note['text'] );
@@ -273,7 +273,7 @@ final class Cli {
 	/**
 	 * One row as the nine columns.
 	 *
-	 * @param array<string, string> $row A Log::list() row.
+	 * @param array<string, string> $row A LogQuery::list() row.
 	 * @return array<string, string>
 	 */
 	private function item( array $row ): array {

@@ -8,7 +8,7 @@
 namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Causes;
-use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use Performant\EmailLog\Resend;
 use Performant\EmailLog\Source;
 use Performant\EmailLog\Status;
@@ -27,7 +27,7 @@ final class LogTable extends \WP_List_Table {
 	public const PER_PAGE = 50;
 
 	/**
-	 * The filters from the address, as Log::list() takes them.
+	 * The filters from the address, as LogQuery::list() takes them.
 	 *
 	 * @var array<string, string>
 	 */
@@ -77,8 +77,8 @@ final class LogTable extends \WP_List_Table {
 	 */
 	public function render( ?int $page = null ): void {
 		$active = array_filter( $this->filters );
-		$total  = Log::count( $this->filters );
-		if ( 0 === $total && ! $active && ! Log::has_rows() ) {
+		$total  = LogQuery::count( $this->filters );
+		if ( 0 === $total && ! $active && ! LogQuery::has_rows() ) {
 			echo '<p>' . esc_html( Status::empty_state() ) . '</p>';
 			return;
 		}
@@ -89,7 +89,7 @@ final class LogTable extends \WP_List_Table {
 				'per_page'    => self::PER_PAGE,
 			)
 		);
-		$this->items = Log::list( $this->filters, $page, self::PER_PAGE );
+		$this->items = LogQuery::list( $this->filters, $page, self::PER_PAGE );
 		$this->filter_form( (bool) $active );
 		echo '<form method="post" id="perfmail-list">';
 		$this->display();

@@ -7,12 +7,14 @@
 
 namespace Performant\EmailLog\Tests;
 
+use Performant\EmailLog\LogQuery;
+
 use Performant\EmailLog\Admin\Screen;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Status;
 
 /**
- * Covers Status::notes(), the amber rule and Log::newest_created().
+ * Covers Status::notes(), the amber rule and LogQuery::newest_created().
  */
 class StatusNotesTest extends LabTestCase {
 

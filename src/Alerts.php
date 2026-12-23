@@ -60,7 +60,7 @@ final class Alerts {
 	 */
 	public static function switched_on(): void {
 		$state                  = self::state();
-		$state['alert_last_id'] = Log::max_id();
+		$state['alert_last_id'] = LogQuery::max_id();
 		unset( $state['alert_due'], $state['alert_error'] );
 		self::save( $state );
 	}

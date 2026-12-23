@@ -12,6 +12,7 @@ use Performant\EmailLog\Admin\LogTable;
 use Performant\EmailLog\Capture;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use Performant\EmailLog\Resend;
 use WP_REST_Request;
 
@@ -129,7 +130,7 @@ class ResendTest extends LabTestCase {
 		$this->assertSame( 'cy@lab.test', $sent[0]['cc'][0][0] );
 
 		$data = $response->get_data();
-		$new  = Log::find( (int) $data['id'] );
+		$new  = LogQuery::find( (int) $data['id'] );
 		$this->assertNotSame( $id, $data['id'] );
 		$this->assertSame( 'resend', $new['origin'] );
 		$this->assertSame( (string) $id, (string) $new['resent_from'] );
@@ -222,7 +223,7 @@ class ResendTest extends LabTestCase {
 				'headers' => $headers,
 			)
 		);
-		$this->assertNull( Resend::refusal( Log::find( $id ) ) );
+		$this->assertNull( Resend::refusal( LogQuery::find( $id ) ) );
 		$this->assertStringContainsString( 'class="perfmail-resend', $this->list_html() );
 		$this->assertSame( 200, $this->post( $id )->get_status() );
 	}
@@ -234,7 +235,7 @@ class ResendTest extends LabTestCase {
 				'headers'    => '',
 			)
 		);
-		$before   = Log::find( $id );
+		$before   = LogQuery::find( $id );
 		$response = $this->post( $id );
 		$data     = $response->get_data();
 		$this->assertSame( 200, $response->get_status() );
@@ -242,7 +243,7 @@ class ResendTest extends LabTestCase {
 		$this->assertSame( 'connect', $data['cause'] );
 		$this->assertStringContainsString( \Performant\EmailLog\Causes::get( 'connect' )['fix'], $data['message'] );
 		$this->assertNotSame( $id, $data['id'] );
-		$this->assertSame( $before, Log::find( $id ) );
+		$this->assertSame( $before, LogQuery::find( $id ) );
 	}
 
 	public function test_an_unknown_id_is_404(): void {
@@ -262,7 +263,7 @@ class ResendTest extends LabTestCase {
 
 	public function test_the_list_query_selects_no_body_or_headers(): void {
 		$this->row();
-		$rows = Log::list( array(), 1, 10 );
+		$rows = LogQuery::list( array(), 1, 10 );
 		$this->assertArrayNotHasKey( 'body', $rows[0] );
 		$this->assertArrayNotHasKey( 'headers', $rows[0] );
 		$this->assertArrayHasKey( 'has_type', $rows[0] );

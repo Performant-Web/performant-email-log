@@ -7,12 +7,14 @@
 
 namespace Performant\EmailLog\Tests;
 
+use Performant\EmailLog\LogQuery;
+
 use Performant\EmailLog\Admin\Screen;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Status;
 
 /**
- * Covers src/Status.php and Log::counts_since().
+ * Covers src/Status.php and LogQuery::counts_since().
  */
 class StatusTest extends LabTestCase {
 

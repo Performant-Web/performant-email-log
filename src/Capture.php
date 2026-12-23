@@ -335,7 +335,7 @@ final class Capture {
 		if ( ! has_action( 'perfmail_result' ) ) {
 			return;
 		}
-		$row = Log::get( $id );
+		$row = LogQuery::get( $id );
 		if ( null !== $row ) {
 			do_action( 'perfmail_result', $id, (string) $fields['status'], $row );
 		}

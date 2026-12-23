@@ -13,7 +13,7 @@ use Performant\EmailLog\Capture;
 use Performant\EmailLog\Causes;
 use Performant\EmailLog\Core\Events;
 use Performant\EmailLog\Core\Jobs;
-use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 
 /**
  * Names no recipient of the failed emails. The alert's own row has origin `alert`, so its failure
@@ -50,13 +50,13 @@ final class AlertJob {
 		unset( $deadline );
 		$now   = $now ?? time();
 		$after = (int) ( Alerts::state()['alert_last_id'] ?? 0 );
-		$count = Alerts::enabled() ? Log::count_failures_after( $after ) : 0;
+		$count = Alerts::enabled() ? LogQuery::count_failures_after( $after ) : 0;
 		if ( 0 === $count ) {
 			Alerts::clear_due();
 			return false;
 		}
-		$failures = Log::failures_after( $after, self::LISTED );
-		$first    = Log::first_failure_after( $after ) ?? (string) $failures[ count( $failures ) - 1 ]['created'];
+		$failures = LogQuery::failures_after( $after, self::LISTED );
+		$first    = LogQuery::first_failure_after( $after ) ?? (string) $failures[ count( $failures ) - 1 ]['created'];
 		$address  = (string) Screen::settings()['alert_address'];
 
 		Capture::next_origin( 'alert' );
@@ -81,7 +81,7 @@ final class AlertJob {
 	 */
 	private static function error( bool $result ): ?string {
 		$id  = Capture::last_logged_id();
-		$row = null === $id ? null : Log::get( $id );
+		$row = null === $id ? null : LogQuery::get( $id );
 		if ( null === $row ) {
 			return $result ? null : __( 'WordPress reported a failure.', 'performant-email-log' );
 		}

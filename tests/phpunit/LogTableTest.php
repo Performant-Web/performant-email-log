@@ -10,7 +10,7 @@ namespace Performant\EmailLog\Tests;
 use Performant\EmailLog\Admin\LogTable;
 use Performant\EmailLog\Admin\Screen;
 use Performant\EmailLog\Lifecycle;
-use Performant\EmailLog\Log;
+use Performant\EmailLog\LogQuery;
 use WP_UnitTestCase;
 
 /**
@@ -52,7 +52,7 @@ class LogTableTest extends WP_UnitTestCase {
 	 * @return int[]
 	 */
 	private function ids( array $filters ): array {
-		return array_map( 'intval', array_column( Log::list( $filters, 1, 100 ), 'id' ) );
+		return array_map( 'intval', array_column( LogQuery::list( $filters, 1, 100 ), 'id' ) );
 	}
 
 	/**
@@ -113,14 +113,14 @@ class LogTableTest extends WP_UnitTestCase {
 	}
 
 	public function test_paging() {
-		$this->assertSame( 40, Log::count( array() ) );
-		$this->assertCount( 40, Log::list( array(), 1, 50 ) );
+		$this->assertSame( 40, LogQuery::count( array() ) );
+		$this->assertCount( 40, LogQuery::list( array(), 1, 50 ) );
 		global $wpdb;
 		for ( $i = 0; $i < 20; $i++ ) {
 			$wpdb->insert( Lifecycle::table(), array_diff_key( $this->rows[0], array( 'id' => 1 ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
-		$this->assertCount( 50, Log::list( array(), 1, 50 ) );
-		$this->assertCount( 10, Log::list( array(), 2, 50 ) );
+		$this->assertCount( 50, LogQuery::list( array(), 1, 50 ) );
+		$this->assertCount( 10, LogQuery::list( array(), 2, 50 ) );
 	}
 
 	public function test_the_three_states() {
