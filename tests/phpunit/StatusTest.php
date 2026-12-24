@@ -140,9 +140,15 @@ class StatusTest extends LabTestCase {
 
 	public function test_the_screen_with_the_header_stays_within_the_query_budget() {
 		global $wpdb;
+		// Requiring the fixture inserts its 40 rows into the log table; the render must see them.
 		$rows = require dirname( __DIR__ ) . '/fixtures/emails.php';
 		$this->assertCount( 40, $rows );
+		$stored = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 40, $stored );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		// The test database has no salt options yet; WordPress creates them on the first nonce.
+		// That one-time setup is not ours, so it runs before the count starts.
+		wp_create_nonce( 'perfmail_budget' );
 		$_GET['tab'] = 'log';
 		$before      = $wpdb->num_queries;
 		ob_start();
@@ -151,5 +157,9 @@ class StatusTest extends LabTestCase {
 		unset( $_GET['tab'] );
 		$this->assertLessThanOrEqual( 8, $wpdb->num_queries - $before );
 		$this->assertStringContainsString( 'data-perfmail-notice', $html );
+		// The list body must hold at least one row, so the test fails if the list stops rendering.
+		$body = strpos( $html, 'id="the-list"' );
+		$this->assertNotFalse( $body );
+		$this->assertGreaterThan( 0, substr_count( substr( $html, $body ), '<tr' ) );
 	}
 }
