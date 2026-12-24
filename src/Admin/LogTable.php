@@ -155,7 +155,10 @@ final class LogTable extends \WP_List_Table {
 	 * @param array<string, string> $item The row.
 	 */
 	protected function column_cb( $item ): string {
-		return '<input type="checkbox" name="ids[]" value="' . esc_attr( $item['id'] ) . '">';
+		$id = esc_attr( $item['id'] );
+		// A label per row, as core's own list tables have: a screen reader says which email a box is for.
+		return '<label class="screen-reader-text" for="perfmail-cb-' . $id . '">' . esc_html__( 'Select this email', 'performant-email-log' ) . '</label>'
+			. '<input type="checkbox" id="perfmail-cb-' . $id . '" name="ids[]" value="' . $id . '">';
 	}
 
 	/**

@@ -12,8 +12,8 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
 | `frontend-zero.spec.ts` | no added front-end queries; time recorded, not gated (row 109) | present |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated | present |
-| `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | with the first screen |
-| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | with the first screen |
+| `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | present |
+| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | present; baselines come from the `update-baselines` workflow |
 | `no-email.spec.ts` | no `wp_mail()` call from our files with default settings (the named emails are swept by `tests/phpunit/NoOutboundTest.php`) | present |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | after the first release |
 
