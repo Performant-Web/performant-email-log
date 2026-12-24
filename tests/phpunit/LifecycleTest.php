@@ -38,6 +38,13 @@ class LifecycleTest extends WP_UnitTestCase {
 		'resent_from',
 	);
 
+	/**
+	 * Action Scheduler tables this test created, dropped in tear_down.
+	 *
+	 * @var string[]
+	 */
+	private array $scheduler_tables = array();
+
 	public function set_up() {
 		parent::set_up();
 		// CREATE/DROP TABLE commit implicitly: run without temporary-table rewriting.
@@ -47,6 +54,11 @@ class LifecycleTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		global $wpdb;
+		foreach ( $this->scheduler_tables as $table ) {
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+		$this->scheduler_tables = array();
 		$this->drop();
 		parent::tear_down();
 	}
@@ -200,6 +212,125 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertCount( 1, Events::recent() );
 		$this->assertFalse( get_option( 'perfmail_jobs', false ) );
 		Events::uninstall();
+	}
+
+	/**
+	 * The Action Scheduler table names on this site, without creating them.
+	 *
+	 * @return array{groups: string, actions: string, logs: string}
+	 */
+	private function scheduler_table_names(): array {
+		global $wpdb;
+		return array(
+			'groups'  => $wpdb->prefix . 'actionscheduler_groups',
+			'actions' => $wpdb->prefix . 'actionscheduler_actions',
+			'logs'    => $wpdb->prefix . 'actionscheduler_logs',
+		);
+	}
+
+	/**
+	 * Skip when Action Scheduler's real tables exist: the test must not create over them.
+	 */
+	private function skip_if_real_scheduler_tables(): void {
+		global $wpdb;
+		foreach ( $this->scheduler_table_names() as $table ) {
+			if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$this->markTestSkipped( "Action Scheduler's real table $table exists; this test only runs on its own copies." );
+			}
+		}
+	}
+
+	/**
+	 * Create the three tables with only the columns forget_scheduler_group() uses.
+	 *
+	 * @return array{groups: string, actions: string, logs: string}
+	 */
+	private function create_scheduler_tables(): array {
+		global $wpdb;
+		$tables  = $this->scheduler_table_names();
+		$columns = array(
+			'groups'  => 'group_id bigint(20) unsigned NOT NULL AUTO_INCREMENT, slug varchar(255) NOT NULL, PRIMARY KEY (group_id)',
+			'actions' => 'action_id bigint(20) unsigned NOT NULL AUTO_INCREMENT, group_id bigint(20) unsigned NOT NULL, PRIMARY KEY (action_id)',
+			'logs'    => 'log_id bigint(20) unsigned NOT NULL AUTO_INCREMENT, action_id bigint(20) unsigned NOT NULL, PRIMARY KEY (log_id)',
+		);
+		foreach ( $tables as $key => $table ) {
+			$this->scheduler_tables[] = $table;
+			$wpdb->query( "CREATE TABLE $table ( {$columns[ $key ]} )" ); // phpcs:ignore WordPress.DB
+		}
+		return $tables;
+	}
+
+	/**
+	 * A group with two actions, one log line per action.
+	 *
+	 * @param array  $tables The scheduler table names.
+	 * @param string $slug   The group slug.
+	 * @return array{group: int, actions: int[], logs: int[]}
+	 */
+	private function seed_group( array $tables, string $slug ): array {
+		global $wpdb;
+		$wpdb->insert( $tables['groups'], array( 'slug' => $slug ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$seeded = array(
+			'group'   => (int) $wpdb->insert_id,
+			'actions' => array(),
+			'logs'    => array(),
+		);
+		for ( $i = 0; $i < 2; $i++ ) {
+			$wpdb->insert( $tables['actions'], array( 'group_id' => $seeded['group'] ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$seeded['actions'][] = (int) $wpdb->insert_id;
+			$wpdb->insert( $tables['logs'], array( 'action_id' => (int) $wpdb->insert_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$seeded['logs'][] = (int) $wpdb->insert_id;
+		}
+		return $seeded;
+	}
+
+	/**
+	 * Integer ids in one column of a table.
+	 *
+	 * @param string $table  The table.
+	 * @param string $column The id column.
+	 * @return int[]
+	 */
+	private function ids( string $table, string $column ): array {
+		global $wpdb;
+		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT %i FROM %i ORDER BY %i', $column, $table, $column ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	public function test_uninstall_removes_only_our_scheduler_group() {
+		$this->skip_if_real_scheduler_tables();
+		$tables = $this->create_scheduler_tables();
+		$ours   = $this->seed_group( $tables, Jobs::GROUP );
+		$theirs = $this->seed_group( $tables, 'otherplugin' );
+		update_option( 'perfmail_keep_data', 1 );
+
+		Lifecycle::uninstall_site();
+
+		$this->assertSame( array( $theirs['group'] ), $this->ids( $tables['groups'], 'group_id' ), 'Only the other group is left.' );
+		$this->assertSame( $theirs['actions'], $this->ids( $tables['actions'], 'action_id' ), 'Only the other group\'s actions are left.' );
+		$this->assertSame( $theirs['logs'], $this->ids( $tables['logs'], 'log_id' ), 'Only the other group\'s log lines are left.' );
+		$this->assertNotContains( $ours['group'], $this->ids( $tables['groups'], 'group_id' ) );
+	}
+
+	public function test_uninstall_without_scheduler_tables_has_no_database_error() {
+		$this->skip_if_real_scheduler_tables();
+		global $wpdb;
+		$errors = array();
+		// Each query resets last_error, so read it before the next query and once at the end.
+		$watch = static function ( $sql ) use ( $wpdb, &$errors ) {
+			if ( '' !== $wpdb->last_error ) {
+				$errors[] = $wpdb->last_error;
+			}
+			return $sql;
+		};
+
+		$wpdb->last_error = '';
+		add_filter( 'query', $watch );
+		Lifecycle::uninstall_site();
+		remove_filter( 'query', $watch );
+		if ( '' !== $wpdb->last_error ) {
+			$errors[] = $wpdb->last_error;
+		}
+		$this->assertSame( array(), array_unique( $errors ) );
 	}
 
 	public function test_network_activation_and_site_lifecycle() {
