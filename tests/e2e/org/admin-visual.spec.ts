@@ -29,6 +29,7 @@ for ( const direction of [ 'ltr', 'rtl' ] as const ) {
 				await page.goto( screen.url );
 				expect( await page.evaluate( () => getComputedStyle( document.documentElement ).direction ), 'the page direction' ).toBe( direction );
 				if ( screen.name === 'email-view' ) {
+					await page.locator( '#the-list tr' ).first().hover(); // row actions show on hover
 					await page.getByRole( 'link', { name: 'View' } ).first().click();
 					await expect( page.locator( 'iframe[sandbox]' ) ).toBeVisible();
 				}
