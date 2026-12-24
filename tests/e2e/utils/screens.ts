@@ -18,7 +18,7 @@ export function fortyRows(): void {
 export function htmlEmail(): void {
 	const body = '<p>Hello <strong>Ann</strong></p>';
 	testsCli(
-		`${ TRUNCATE } && wp eval 'global $wpdb; $wpdb->insert( "{$wpdb->prefix}perfmail_log", array( "created" => gmdate( "Y-m-d H:i:s" ), "status" => "sent", "recipients" => "{\\"to\\":[\\"ann@lab.test\\"]}", "addresses" => " ann@lab.test ", "subject" => "Screen email", "content_type" => "text/html", "body_state" => "stored", "body" => ${ JSON.stringify( body ) } ) );'`
+		`${ TRUNCATE } && wp eval 'global $wpdb; $wpdb->insert( "{$wpdb->prefix}perfmail_log", array( "created" => "2026-01-01 12:00:00", "status" => "sent", "recipients" => "{\\"to\\":[\\"ann@lab.test\\"]}", "addresses" => " ann@lab.test ", "subject" => "Screen email", "content_type" => "text/html", "body_state" => "stored", "body" => ${ JSON.stringify( body ) } ) );'`
 	);
 }
 

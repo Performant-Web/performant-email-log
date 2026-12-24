@@ -7,7 +7,7 @@ import { emptyLog, fortyRows, htmlEmail, LOG, rtl, SETTINGS } from '../utils/scr
 const SCREENS: Array< { name: string; url: string; seed: () => void } > = [
 	{ name: 'log-empty', url: LOG, seed: emptyLog },
 	{ name: 'log-failed', url: `${ LOG }&status=failed`, seed: fortyRows },
-	{ name: 'settings', url: SETTINGS, seed: () => undefined },
+	{ name: 'settings', url: SETTINGS, seed: emptyLog },
 	{ name: 'email-view', url: LOG, seed: htmlEmail },
 ];
 
@@ -34,7 +34,7 @@ for ( const direction of [ 'ltr', 'rtl' ] as const ) {
 					await expect( page.locator( 'iframe[sandbox]' ) ).toBeVisible();
 				}
 				await expect( page.locator( '#wpbody-content' ) ).toHaveScreenshot( `${ screen.name }-${ direction }.png`, {
-					mask: [ page.locator( 'time, .column-date, .column-created, iframe' ) ],
+					mask: [ page.locator( 'time, .column-time, iframe' ) ],
 					animations: 'disabled',
 				} );
 			} );
