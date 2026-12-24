@@ -169,6 +169,18 @@ jobs:
         working-directory: dist
         run: zip -qr performant-email-log.zip performant-email-log
 
+      # SPEC §10: the release zip stays under 1 MB (#70).
+      - name: Zip size
+        if: steps.plan.outputs.docs-only != 'true'
+        working-directory: dist
+        run: |
+          size=$(stat -c %s performant-email-log.zip)
+          echo "The release zip is ${size} bytes."
+          if [ "$size" -ge 1048576 ]; then
+            echo "::error::The release zip is ${size} bytes; SPEC §10 allows under 1,048,576."
+            exit 1
+          fi
+
       # Everything a WordPress.org reviewer would bounce (factory WPORG.md, factory#123).
       - name: WordPress.org readiness
         if: steps.plan.outputs.docs-only != 'true'
