@@ -30,7 +30,7 @@ class LargeLogTest extends CleanupTestCase {
 	}
 
 	/**
-	 * Every query that reached the database while $run ran.
+	 * Every query of ours that reached the database while $run ran: our table or one of our options (SPEC §10).
 	 *
 	 * @param callable $run The code to measure.
 	 * @return string[]
@@ -38,7 +38,7 @@ class LargeLogTest extends CleanupTestCase {
 	private function queries_during( callable $run ): array {
 		$seen   = array();
 		$filter = static function ( $sql ) use ( &$seen ) {
-			if ( str_contains( (string) $sql, 'perfmail_log' ) ) {
+			if ( str_contains( (string) $sql, 'perfmail_' ) ) {
 				$seen[] = (string) $sql;
 			}
 			return $sql;
@@ -99,11 +99,15 @@ class LargeLogTest extends CleanupTestCase {
 		$this->load();
 		PurgeJob::register();
 
+		// Batches run in ascending id order. The fixture stores a body on even i, so the first
+		// 500 rows (i = 0..499) hold 250 stored bodies: 5000 - 250 = 4750 remain with a body.
 		$this->assertTrue( PurgeJob::run( 'all', 0.0 ) );
 		$this->assertCount( 9500, $this->ids() );
+		$this->assertSame( 4750, LogQuery::count_content() );
 
+		// The bodies batch empties the next 500 stored rows: 4750 - 500 = 4250.
 		$this->assertTrue( PurgeJob::run( 'bodies', 0.0 ) );
-		$this->assertSame( 4500, LogQuery::count_content() );
+		$this->assertSame( 4250, LogQuery::count_content() );
 	}
 
 	public function test_the_table_holds_at_most_cap_plus_99_after_25000_emails(): void {
