@@ -54,38 +54,35 @@ test.describe( 'Org pain suite: accessibility', () => {
 		expect( await seriousViolations( page ) ).toEqual( [] );
 	} );
 
-	test( 'keyboard: filters, then row actions, then the bulk action, then a view, in document order', async ( { page } ) => {
+	test( 'keyboard: from the Result filter, Tab reaches the top bulk action, then the first row\'s View link, then Enter opens the email view', async ( { page } ) => {
 		fortyRows();
 		await page.goto( LOG );
 
-		// The controls F4 names, as selectors; each must be focusable and come after the one before it.
-		const stops = [ '#perfmail-status', '#bulk-action-selector-top', '#the-list tr:first-child .row-actions a' ];
-		const orders: number[] = [];
-		for ( const selector of stops ) {
-			const target = page.locator( selector ).first();
-			await target.focus();
-			await expect( target, `${ selector } takes focus` ).toBeFocused();
-			orders.push( await target.evaluate( ( el ) => {
-				let position = 0;
-				for ( const node of Array.from( document.querySelectorAll( 'a[href], button, select, input, textarea' ) ) ) {
-					if ( node === el ) {
-						return position;
-					}
-					position++;
-				}
-				return -1;
-			} ) );
-		}
-		expect( orders.every( ( n ) => n >= 0 ), 'each is in the tab order' ).toBe( true );
-		expect( orders, 'in document order' ).toEqual( [ ...orders ].sort( ( a, b ) => a - b ) );
-
-		// Tab walks forward from the first filter without a trap, and a view opens from the keyboard.
+		// A real Tab walk in the page's order (SPEC §8 F4): every press moves focus, and the walk stops at the View link.
 		await page.locator( '#perfmail-status' ).focus();
-		await page.keyboard.press( 'Tab' );
-		await expect( page.locator( ':focus' ) ).toHaveCount( 1 );
-		await page.locator( '#the-list tr:first-child .row-actions a', { hasText: 'View' } ).focus();
+		await expect( page.locator( '#perfmail-status' ), 'the Result filter takes focus' ).toBeFocused();
+		await page.locator( '#the-list tr:first-child .row-actions a', { hasText: 'View' } ).first().evaluate( ( el ) => el.setAttribute( 'data-perfmail-walk', 'view' ) );
+
+		const visited: string[] = [];
+		for ( let press = 0; press < 100; press++ ) {
+			await page.keyboard.press( 'Tab' );
+			const label = await page.evaluate( () => {
+				const el = document.activeElement as HTMLElement | null;
+				return el ? ( el.id ? `#${ el.id }` : el.getAttribute( 'data-perfmail-walk' ) || el.tagName.toLowerCase() ) : 'none';
+			} );
+			visited.push( label );
+			if ( label === 'view' ) {
+				break;
+			}
+		}
+
+		expect( visited[ 0 ], 'the first Tab leaves the Result filter' ).not.toBe( '#perfmail-status' );
+		expect( visited, 'the top bulk action is reached' ).toContain( '#bulk-action-selector-top' );
+		expect( visited[ visited.length - 1 ], 'the walk reaches the View link within 100 presses, with no trap' ).toBe( 'view' );
+		expect( visited.indexOf( '#bulk-action-selector-top' ), 'bulk action comes before the View link' ).toBeLessThan( visited.length - 1 );
+
 		await page.keyboard.press( 'Enter' );
-		await expect( page.locator( 'iframe[sandbox], h2' ).first() ).toBeVisible();
+		await expect( page.locator( 'dl.perfmail-email' ), 'the email view opens' ).toBeVisible();
 		expect( page.url() ).not.toBe( LOG );
 	} );
 } );
