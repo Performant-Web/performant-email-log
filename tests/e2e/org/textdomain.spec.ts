@@ -29,8 +29,15 @@ test.describe( 'Org pain suite: text domain', () => {
 		clearDebugLog();
 
 		await page.goto( '/wp-admin/index.php' );
+		if ( OUR_SCREEN === null ) {
+			throw new Error( 'our screen path is not set' );
+		}
 		await page.goto( OUR_SCREEN );
 		await expect( page.getByRole( 'heading', { level: 1, name: HEADING } ), 'our strings are translated' ).toBeVisible();
+
+		// The Settings tab renders its own strings and enqueues settings.js: an early call there must show too.
+		await page.goto( OUR_SCREEN + '&tab=settings' );
+		await expect( page.getByRole( 'heading', { level: 1, name: HEADING } ), 'our strings are translated on Settings' ).toBeVisible();
 
 		// One email through lab-sender, so Capture's hooks run under the locale.
 		const sent = await page.request.get( '/wp-admin/admin-post.php?action=perfmail_lab_send&subject=Textdomain%20email' );
