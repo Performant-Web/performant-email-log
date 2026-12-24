@@ -1,6 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { setPluginStatus } from '../utils/main-flow';
-import { emptyLog, fortyRows, htmlEmail, LOG, rtl, SETTINGS } from '../utils/screens';
+import { setPluginStatus } from './utils/main-flow';
+import { emptyLog, fortyRows, htmlEmail, LOG, rtl, SETTINGS } from './utils/screens';
 
 // Org pain suite, admin visual (QUALITY §3, #65): a screenshot of each of our screens, left-to-right and
 // right-to-left. Baselines come from the update-baselines workflow, not from a pull request.

@@ -13,7 +13,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `frontend-zero.spec.ts` | no added front-end queries; time recorded, not gated (row 109) | present |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated | present |
 | `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | present |
-| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | present; baselines come from the `update-baselines` workflow |
+| `../admin-visual.spec.ts` (outside org/: the baseline workflow only takes `tests/e2e/<spec>-snapshots/`) | screenshots of our screens, left-to-right and right-to-left | present; baselines come from the `update-baselines` workflow |
 | `no-email.spec.ts` | no `wp_mail()` call from our files with default settings (the named emails are swept by `tests/phpunit/NoOutboundTest.php`) | present |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | after the first release |
 
