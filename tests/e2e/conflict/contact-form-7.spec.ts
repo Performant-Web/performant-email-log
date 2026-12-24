@@ -22,7 +22,7 @@ test.describe( 'Conflict: contact-form-7', () => {
 		await page.locator( 'input[name="your-email"]' ).fill( 'ok@lab.test' );
 		await page.locator( 'input[name="your-subject"]' ).fill( 'Lab subject' );
 		await page.locator( 'textarea[name="your-message"]' ).fill( 'Lab message' );
-		await page.locator( 'input[type="submit"]' ).click();
+		await page.getByRole( 'button', { name: 'Submit' } ).click();
 		await expect( page.locator( '.wpcf7-response-output' ) ).toContainText( 'Thank you for your message' );
 
 		const logged = rows();

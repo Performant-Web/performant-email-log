@@ -97,13 +97,12 @@ export function mailPluginSuite( slug: string, outcome: MailPluginOutcome ): voi
 	test.describe( `Conflict: ${ slug }`, () => {
 		withPlugin( slug );
 
-		test( 'the test email gets one row, with the recorded hooks and result', async ( { page } ) => {
-			await page.goto( '/wp-admin/tools.php?page=performant-email-log' );
-			await page.getByLabel( 'Send a test email to' ).fill( 'ok@lab.test' );
+		// WP-CLI's `test` command (F5): some plugins send the admin to an opt-in or setup screen first.
+		test( 'the test email gets one row, with the recorded hooks and result', () => {
+			emptyLog();
 			hooksRan();
 			labSent();
-			await page.getByRole( 'button', { name: 'Send test email' } ).click();
-			await expect( page.locator( '#perfmail-test-result' ) ).not.toBeEmpty();
+			testsCli( `${ WP } performant-email-log test ok@lab.test || true` );
 
 			const logged = rows();
 			expect( logged ).toHaveLength( 1 );
