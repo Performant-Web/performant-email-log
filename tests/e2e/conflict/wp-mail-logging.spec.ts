@@ -8,15 +8,17 @@ test.describe( 'Conflict: wp-mail-logging', () => {
 	withPlugin( 'wp-mail-logging' );
 
 	test( 'both plugins log one email', () => {
+		// WP Mail Logging keeps its table when deleted, so each run's subject is its own.
+		const subject = `Logged twice ${ Date.now() }`;
 		emptyLog();
 		labSent();
-		testsCli( `${ WP } eval 'wp_mail( "ok@lab.test", "Logged twice", "Body" );'` );
+		testsCli( `${ WP } eval 'wp_mail( "ok@lab.test", "${ subject }", "Body" );'` );
 
-		const ours = rows().filter( ( row ) => 'Logged twice' === row.subject );
+		const ours = rows().filter( ( row ) => subject === row.subject );
 		expect( ours ).toHaveLength( 1 );
 		expect( ours[ 0 ].status ).toBe( 'sent' );
 		const theirs = testsCli(
-			`${ WP } eval 'global $wpdb; echo (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}wpml_mails WHERE subject = \\"Logged twice\\"" );'`
+			`${ WP } eval 'global $wpdb; echo (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}wpml_mails WHERE subject = \\"${ subject }\\"" );'`
 		).trim();
 		expect( theirs ).toBe( '1' );
 		expect( labSent() ).toHaveLength( 1 );
