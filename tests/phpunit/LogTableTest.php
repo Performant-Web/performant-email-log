@@ -183,6 +183,14 @@ class LogTableTest extends LabTestCase {
 		$this->assertStringNotContainsString( 'No email logged yet.', $html );
 	}
 
+	public function test_subject_is_the_primary_column() {
+		$table  = new LogTable( array() );
+		$method = new \ReflectionMethod( $table, 'get_primary_column_name' );
+		$method->setAccessible( true );
+		$this->assertSame( 'subject', $method->invoke( $table ) );
+		$this->assertSame( array( 'cb', 'time', 'to', 'subject', 'result', 'source' ), array_keys( $table->get_columns() ) );
+	}
+
 	public function test_capability_is_filterable() {
 		$this->assertSame( 'manage_options', Screen::capability() );
 		add_filter( 'perfmail_capability', static fn() => 'edit_posts' );

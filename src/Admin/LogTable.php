@@ -56,7 +56,7 @@ final class LogTable extends \WP_List_Table {
 			's'      => trim( (string) ( $query['s'] ?? '' ) ),
 		);
 		// No Screen Options, so no column is ever hidden by a stored preference; no column sorting.
-		$this->_column_headers = array( $this->get_columns(), array(), array(), 'time' );
+		$this->_column_headers = array( $this->get_columns(), array(), array(), 'subject' );
 	}
 
 	/**
@@ -141,6 +141,13 @@ final class LogTable extends \WP_List_Table {
 	}
 
 	/**
+	 * The primary column: what a phone's collapsed row keeps, and where the row actions sit.
+	 */
+	protected function get_default_primary_column_name() {
+		return 'subject';
+	}
+
+	/**
 	 * The bulk actions; the script runs them (without JavaScript they do nothing).
 	 *
 	 * @return array<string, string>
@@ -162,11 +169,11 @@ final class LogTable extends \WP_List_Table {
 	}
 
 	/**
-	 * The time cell, with the row actions under it.
+	 * The subject cell, with the row actions under it. Subject is the primary column so a phone's collapsed row shows it.
 	 *
 	 * @param array<string, string> $item The row.
 	 */
-	protected function column_time( $item ): string {
+	protected function column_subject( $item ): string {
 		$delete  = '<a href="#" class="perfmail-delete submitdelete" data-id="' . esc_attr( $item['id'] ) . '">' . esc_html__( 'Delete', 'performant-email-log' ) . '</a>';
 		$view    = '<a href="' . esc_url( EmailView::url( (int) $item['id'] ) ) . '">' . esc_html__( 'View', 'performant-email-log' ) . '</a>';
 		$actions = array( 'view' => $view );
@@ -175,7 +182,7 @@ final class LogTable extends \WP_List_Table {
 			$actions['resend'] = EmailView::resend_link( (int) $item['id'], is_array( $recipients ) ? $recipients : array() );
 		}
 		$actions['delete'] = $delete;
-		return $this->column_default( $item, 'time' ) . $this->row_actions( $actions );
+		return $this->column_default( $item, 'subject' ) . $this->row_actions( $actions );
 	}
 
 	/**
