@@ -7,13 +7,110 @@
 
 namespace Performant\EmailLog\Tests;
 
+use Performant\EmailLog\Capture;
+use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\Source;
-use WP_UnitTestCase;
 
 /**
- * Covers Source::detect() with built traces, a real wp_mail() call, and Source::label().
+ * Covers Source::detect() with built traces, a real wp_mail() call, Source::label(), and the
+ * wp-cron.php and WP-CLI call stacks (SPEC §12 edge cases).
  */
-class SourceTest extends WP_UnitTestCase {
+class SourceTest extends LabTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		// CREATE/DROP TABLE commit implicitly: run without temporary-table rewriting.
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		$this->drop();
+		Lifecycle::activate( false );
+		Capture::reset();
+	}
+
+	public function tear_down() {
+		Capture::reset();
+		$this->drop();
+		parent::tear_down();
+	}
+
+	private function drop(): void {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		delete_option( 'perfmail_db_version' );
+	}
+
+	/**
+	 * Every logged row, oldest first.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function rows(): array {
+		global $wpdb;
+		return $wpdb->get_results( 'SELECT * FROM ' . Lifecycle::table() . ' ORDER BY id', ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Load a send function from a file in WordPress's plugins folder, as the lab-sender plugin, so Source reads that folder.
+	 */
+	private function load_lab_sender_copy(): void {
+		$dir  = WP_PLUGIN_DIR . '/lab-sender';
+		$file = $dir . '/source-send.php';
+		wp_mkdir_p( $dir );
+		file_put_contents( $file, "<?php\nfunction perfmail_source_send( \$subject ) { return wp_mail( 'ann@lab.test', \$subject, 'x' ); }\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		try {
+			require_once $file;
+		} finally {
+			wp_delete_file( $file );
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+	}
+
+	/**
+	 * Call $command through $depth extra frames, as a deep dispatcher stack does.
+	 *
+	 * @param int      $depth   How many frames to add.
+	 * @param callable $command The call to make at the bottom.
+	 * @return mixed
+	 */
+	private function nest( int $depth, callable $command ) {
+		return 0 === $depth ? $command() : $this->nest( $depth - 1, $command );
+	}
+
+	public function test_a_wp_cron_event_send_logs_one_row_from_the_plugin(): void {
+		$this->load_lab_sender_copy();
+		add_action(
+			'perfmail_source_cron',
+			function () {
+				$this->nest( 25, static fn() => perfmail_source_send( 'Cron' ) );
+			}
+		);
+		wp_schedule_single_event( time() - 1, 'perfmail_source_cron' );
+
+		// wp-cron.php runs each due event with do_action_ref_array(), as here.
+		foreach ( wp_get_ready_cron_jobs() as $hooks ) {
+			foreach ( $hooks as $hook => $events ) {
+				foreach ( $events as $event ) {
+					do_action_ref_array( $hook, $event['args'] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Whatever hook was scheduled, as wp-cron.php runs it.
+				}
+			}
+		}
+		wp_clear_scheduled_hook( 'perfmail_source_cron' );
+
+		$rows = $this->rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'plugin:lab-sender', $rows[0]['source'] );
+	}
+
+	public function test_a_wp_cli_command_send_logs_one_row_from_the_plugin(): void {
+		$this->load_lab_sender_copy();
+		// WP-CLI is not loaded under PHPUnit (src/Cli.php), so the command's callback is called through a stand-in dispatcher stack.
+		$command = static fn() => perfmail_source_send( 'CLI' );
+		$this->nest( 25, $command );
+
+		$rows = $this->rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'plugin:lab-sender', $rows[0]['source'] );
+	}
 
 	/**
 	 * Build one backtrace frame.
