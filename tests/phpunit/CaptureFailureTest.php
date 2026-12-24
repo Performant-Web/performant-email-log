@@ -31,6 +31,7 @@ class CaptureFailureTest extends LabTestCase {
 
 	public function tear_down() {
 		remove_all_filters( 'perfmail_record' );
+		remove_all_filters( 'pre_update_option_perfmail_state' );
 		remove_all_filters( 'query' );
 		remove_all_actions( 'perfmail_result' );
 		Capture::reset();
@@ -168,12 +169,31 @@ class CaptureFailureTest extends LabTestCase {
 	}
 
 	public function test_error_is_written_once_per_request() {
+		// Count every attempt to write the state option, before WordPress compares values.
+		$writes = 0;
+		add_filter(
+			'pre_update_option_perfmail_state',
+			static function ( $value ) use ( &$writes ) {
+				++$writes;
+				return $value;
+			}
+		);
 		add_filter( 'perfmail_record', $this->thrower() );
+
 		wp_mail( 'a@lab.test', 'One', 'x' );
-		$first = $this->state();
-		sleep( 1 );
+		$this->assertSame( 1, $writes );
+
+		// Same request: a second failure must not write again, so the option stays absent.
+		delete_option( 'perfmail_state' );
 		wp_mail( 'b@lab.test', 'Two', 'x' );
-		$this->assertSame( $first['last_error_time'], $this->state()['last_error_time'] );
+		$this->assertSame( 1, $writes );
+		$this->assertSame( array(), $this->state() );
+
+		// A new request (Capture::reset) may write once more.
+		Capture::reset();
+		wp_mail( 'c@lab.test', 'Three', 'x' );
+		$this->assertSame( 2, $writes );
+		$this->assertNotEmpty( $this->state()['last_error'] );
 	}
 
 	public function test_missing_site_is_set_up_before_the_insert() {
