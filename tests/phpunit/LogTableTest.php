@@ -11,12 +11,11 @@ use Performant\EmailLog\Admin\LogTable;
 use Performant\EmailLog\Admin\Screen;
 use Performant\EmailLog\Lifecycle;
 use Performant\EmailLog\LogQuery;
-use WP_UnitTestCase;
 
 /**
  * Covers src/Admin/LogTable.php and the list queries of src/Log.php.
  */
-class LogTableTest extends WP_UnitTestCase {
+class LogTableTest extends LabTestCase {
 
 	/**
 	 * The fixture's rows.
@@ -35,6 +34,7 @@ class LogTableTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		unset( $_GET['tab'] );
 		$this->drop();
 		parent::tear_down();
 	}
@@ -96,6 +96,37 @@ class LogTableTest extends WP_UnitTestCase {
 		$this->assertCount( 40, $this->ids( array( 's' => '' ) ) );
 	}
 
+	/**
+	 * A stored `%` or `_` is a character to find, so each search lists only the row that holds it.
+	 */
+	public function test_a_stored_percent_or_underscore_is_found_by_a_search() {
+		global $wpdb;
+		$base = $this->rows[0];
+		unset( $base['id'] );
+		$percent_row = array_merge(
+			$base,
+			array(
+				'subject'   => '50% off',
+				'addresses' => 'sale@lab.test',
+			)
+		);
+		$wpdb->insert( Lifecycle::table(), $percent_row ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$percent = (int) $wpdb->insert_id;
+
+		$under_row = array_merge(
+			$base,
+			array(
+				'subject'   => 'Hi',
+				'addresses' => ' ann_x@lab.test ',
+			)
+		);
+		$wpdb->insert( Lifecycle::table(), $under_row ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$underscore = (int) $wpdb->insert_id;
+		$this->assertSame( array( $percent ), $this->ids( array( 's' => '%' ) ) );
+		$this->assertSame( array( $underscore ), $this->ids( array( 's' => 'ann_x@' ) ) );
+		$this->assertSame( array(), $this->ids( array( 's' => 'ann_@' ) ) );
+	}
+
 	public function test_a_day_in_the_site_time_zone() {
 		update_option( 'timezone_string', 'Pacific/Auckland' );
 		$zone = wp_timezone();
@@ -129,6 +160,27 @@ class LogTableTest extends WP_UnitTestCase {
 		$this->drop_rows();
 		$this->assertStringContainsString( 'No email logged yet.', $this->html() );
 		$this->assertStringNotContainsString( '<table', $this->html() );
+	}
+
+	/**
+	 * The third state: the table is missing and cannot be made, so the header's error shows and no list or filters render.
+	 */
+	public function test_a_table_that_cannot_be_made_shows_the_error_and_no_list() {
+		global $wpdb;
+		$this->enable_lab( 'Perfmail_Lab_Nocreate' );
+		$suppress = $wpdb->suppress_errors( true );
+		$this->drop();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_GET['tab'] = 'log';
+		ob_start();
+		Screen::render();
+		$html = (string) ob_get_clean();
+		$wpdb->suppress_errors( $suppress );
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringContainsString( 'table could not be created:', $html );
+		$this->assertStringNotContainsString( '<table', $html );
+		$this->assertStringNotContainsString( 'id="perfmail-status"', $html );
+		$this->assertStringNotContainsString( 'No email logged yet.', $html );
 	}
 
 	public function test_capability_is_filterable() {
