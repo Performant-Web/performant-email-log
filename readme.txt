@@ -23,6 +23,7 @@ What version 0.1 does:
 * Shows failed emails with a cause and a fix.
 * Keeps message content, only when you switch "Keep message content" on.
 * Search, filters, a view of each email, and delete.
+* Exports the listed emails to a CSV file (newest 10,000, no message content).
 * Sends a test email from the Log tab to an address you choose.
 * Sends a logged email again, when its content was stored whole and it had no attachments and 50 recipients at most. You confirm first, and the recipients are named.
 * Emails you a failure alert, only when you switch it on.

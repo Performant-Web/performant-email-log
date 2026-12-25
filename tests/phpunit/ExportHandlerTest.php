@@ -149,4 +149,14 @@ class ExportHandlerTest extends CleanupTestCase {
 
 		$this->assertStringContainsString( 'wp-login.php', $location );
 	}
+
+	public function test_a_string_from_admin_post_is_not_taken_for_the_stream() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_GET['_wpnonce'] = wp_create_nonce( 'perfmail_export' );
+		ob_start();
+		ExportRequest::handle( 'perfmail_export', false );
+		$out = (string) ob_get_clean();
+		unset( $_GET['_wpnonce'] );
+		$this->assertStringStartsWith( "\xEF\xBB\xBF", $out );
+	}
 }
