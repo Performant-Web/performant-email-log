@@ -47,6 +47,8 @@ final class Plugin {
 		if ( is_admin() ) {
 			add_action( 'admin_menu', array( Admin\Screen::class, 'register' ) );
 			add_action( 'admin_enqueue_scripts', array( Admin\Screen::class, 'enqueue' ) );
+			add_action( 'admin_post_perfmail_export', array( Admin\ExportRequest::class, 'handle' ) );
+			add_action( 'admin_post_nopriv_perfmail_export', array( Admin\ExportRequest::class, 'logged_out' ) );
 			add_filter( 'debug_information', array( Status::class, 'site_health_info' ) );
 		}
 

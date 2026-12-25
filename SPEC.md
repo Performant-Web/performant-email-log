@@ -363,7 +363,7 @@ WP-CLI (a person at the shell counts as the owner):
 - [ ] Given `wp performant-email-log test auth@lab.test` (the lab's sign-in failure), then the cause is printed and the exit code is 1; with `--limit=0` on `list`, the exit code is 2.
 - [ ] Given the Copy diagnostics block on the fixture, then it contains none of the fixture's addresses, subjects or error texts.
 
-**F11 Export the log to a CSV file (v0.2).** Code: `Export` (the file's rows and cells), `LogQuery` (a read of one batch of rows after a given id), `Admin\LogTable` (the link), `Admin\Screen` (the request's handler, CORE C3). v0.2 is done when every box of this flow is ticked.
+**F11 Export the log to a CSV file (v0.2).** Code: `Export` (the file's rows and cells), `LogQuery` (a read of one batch of rows after a given id), `Admin\LogTable` (the link), `Admin\ExportRequest` (the request's handler, CORE C3; kept out of `Admin\Screen`, which is near the file-size guide). v0.2 is done when every box of this flow is ticked.
 
 *The link.* On the Log tab, beside the filters, an "Export to CSV" link that carries the current filters (result, from and to dates, search text) and a nonce, to `admin-post.php?action=perfmail_export`. It adds no query: the list's total (F4) is already known. When the total is more than 10,000 the link reads "Export the newest 10,000 to CSV" and a line under it says "The file holds the newest 10,000 of <total>. Narrow the dates to get the rest."
 
@@ -392,7 +392,7 @@ Out of scope: choosing columns, other formats (JSON, Excel), a scheduled or emai
 ## 9. Design
 
 - **Components** (19, one job each; CORE excluded): `Capture` (the five mail hooks, the in-memory list, the catch-all), `Message` (arguments to a record: recipients, subject, attachments), `Source` (which plugin, theme or core file called), `BodyPolicy` (whether and how much content is stored; the two password-email filters), `Log` (the table's writes: insert, result, delete, the cap), `LogQuery` (read-only queries of the table: one row, the list, counts, failures, privacy matches), `Causes` (error to cause key, label, fix, guide link), `Alerts` (when an alert is due; the alert state), `TestEmail`, `Resend`, `Privacy` (exporter, eraser, policy text), `Jobs` (the job definitions on CORE C5: `CleanupJob`, `AlertJob`, `PurgeJob`), `Admin\Screen` (the two tabs, the card, the settings), `Admin\LogTable` (the list, filters and search), `Admin\EmailView` (one email and its sandboxed preview), `Rest` (the routes), `Status` (the status header, the diagnostics block's content), `Cli`, `Lifecycle` (activation, migrations, per-site tables, uninstall).
-- **Components added in v0.2** (1): `Export` (F11: the columns, the cell escaping and the batch loop that writes the CSV file; read-only, one job). The total is 20.
+- **Components added in v0.2** (1): `Export` (F11: the columns, the cell escaping and the batch loop that writes the CSV file; read-only, one job) and `Admin\ExportRequest` (F11: the download request's checks and headers). The total is 21.
 - **CORE:** C1, C2, C3, C4, C5, C6, C8, C12, C13. C7 (safe HTTP) is not used: the plugin makes no HTTP request. How CORE reaches this repo is settled when the repo is created. No third-party library is bundled.
 - **The mail hooks are the only integration.** The plugin reads no other plugin's options, tables or classes (STANDARDS N9); it works with a mail plugin because that plugin sends through `wp_mail()`.
 - **Table** `{prefix}perfmail_log`, cap 10,000 rows (`perfmail_max_rows`):
@@ -467,7 +467,7 @@ No transient is used. The in-memory list of entries in `Capture` lives for one r
 | `src/Rest.php` | F4 to F8, F10 | administrator, subscriber and logged-out (refused) |
 | `src/Status.php` | F10, F7 | administrator |
 | `src/Cli.php` | F10 | shell user |
-| `src/Export.php` (v0.2) | F11 | administrator, subscriber and logged-out (refused) |
+| `src/Export.php`, `src/Admin/ExportRequest.php` (v0.2) | F11 | administrator, subscriber and logged-out (refused) |
 | `src/Lifecycle.php` | §14, F1 (a site without the table) | administrator, network administrator |
 
 ## 10. Performance budget
