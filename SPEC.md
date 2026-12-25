@@ -84,6 +84,7 @@ This is a well-served category. We do not send mail or replace anyone's mail plu
 | *Easy WP SMTP:* which plugin sent the email | v0.1 | F1 |
 | *FluentSMTP:* a WP-CLI command to prune the log | v0.1 | F10 |
 | *Check & Log Email:* export | later | §7 |
+| *Check & Log Email:* export (the row above, now written) | **v0.2**: a CSV file of the listed emails, without message content | F11 |
 
 ## 5. Search keywords
 
@@ -136,6 +137,14 @@ The plugin does the whole job of an email log for one site, and all of it is fre
 - **Export of the log, "Load images" in previews, letting other roles see the log:** parity rows marked later.
 - **The sender's IP address:** not stored (parity table).
 - **A line in Site Health → Status:** nothing of ours appears outside our own screen (STANDARDS N1); failures show on our screen and, when switched on, by email.
+
+**v0.2 scope** (Mike, 2026-12-25: the **later** list becomes the next version now, and v0.2 issues do not wait for v0.1 to be released). Every item here fits §6 Must never and needs no outside connection, no dependency and no new personal data.
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2** Export the logged emails to a CSV file: the rows the Log tab's filters select, newest 10,000 at most, never message content (F11) | yes |
+
+**Later items that are not in v0.2.** Each would break a Must never, send data off the site or add a setting that changes who sees the log, so each waits for Mike's decision (listed in the pull request that added v0.2, under "Decisions for Mike"): "Load images" in previews (Must never 7); letting other roles see the log (Must never 8); alerts to chat apps or webhooks (outside connections, Must never 4). The "Not doing" lines above stand unchanged until he decides.
 
 ## 8. User flows and acceptance criteria
 
@@ -354,9 +363,36 @@ WP-CLI (a person at the shell counts as the owner):
 - [ ] Given `wp performant-email-log test auth@lab.test` (the lab's sign-in failure), then the cause is printed and the exit code is 1; with `--limit=0` on `list`, the exit code is 2.
 - [ ] Given the Copy diagnostics block on the fixture, then it contains none of the fixture's addresses, subjects or error texts.
 
+**F11 Export the log to a CSV file (v0.2).** Code: `Export` (the file's rows and cells), `LogQuery` (a read of one batch of rows after a given id), `Admin\LogTable` (the link), `Admin\Screen` (the request's handler, CORE C3). v0.2 is done when every box of this flow is ticked.
+
+*The link.* On the Log tab, beside the filters, an "Export to CSV" link that carries the current filters (result, from and to dates, search text) and a nonce, to `admin-post.php?action=perfmail_export`. It adds no query: the list's total (F4) is already known. When the total is more than 10,000 the link reads "Export the newest 10,000 to CSV" and a line under it says "The file holds the newest 10,000 of <total>. Narrow the dates to get the rest."
+
+*The file.* The handler checks the capability (`manage_options`, filter `perfmail_capability`) and the nonce, then sends `text/csv; charset=utf-8` with `Content-Disposition: attachment; filename="email-log-<YYYY-MM-DD>.csv"` (the date in the site's time zone) and `Cache-Control: no-store`. It reads the rows with the filters of F4, newest first (`created`, then `id`, both descending), 500 at a time by id, and writes each row as it reads it, so memory does not grow with the log. The first line holds the column names; then one line per row; at most 10,000 rows. Columns, in this order: `id`, `created` (UTC, `YYYY-MM-DD HH:MM:SS`), `status`, `origin`, `to`, `cc`, `bcc` (addresses, separated by a space inside the cell), `from`, `subject`, `cause`, `error`, `source`, `mailer`, `attachments` (file names, separated by a space). It never holds `body`, `headers` or `body_state`, whether or not content was stored (Must never 2): message content leaves the log only on the owner's own screen. A cell whose text begins with `=`, `+`, `-`, `@`, a tab or a carriage return gets a single quote put in front of it, so a spreadsheet does not run it as a formula (the subject and the error come from outside the site). Cells with a comma, a quote or a line break are quoted, and a quote inside is doubled. The plugin stores no copy of the file, and makes no request: the file is the answer to the owner's own request. One event-log entry records the number of rows, never an address or a subject.
+
+| State | Shown |
+| --- | --- |
+| No rows at all, or none match the filters | no link; the empty state of F4 is shown, so there is nothing to export |
+| The table does not exist and could not be created | no link (F4's state) |
+| Rows match | the link, as above |
+| A request without a valid nonce | 403 "The link has expired. Go back to the Log tab and try again." |
+| A subscriber | 403; a logged-out request is redirected to the login page (302) with nothing of the log in the answer |
+| A filter value that is not valid (a date that isn't a date, an unknown result) | 400 "That filter isn't valid." and no file; the link the screen builds never has one |
+| A database error while reading | the file stops after the last whole batch already sent and the event log gets one entry with the error kind; nothing is written to `debug.log` from our files |
+
+Out of scope: choosing columns, other formats (JSON, Excel), a scheduled or emailed export, exporting message content, and a REST route (the screen's link is the only way; WP-CLI's `list --format=csv` of F10 already writes the same rows for a person at the shell).
+
+- [ ] Given the fixture's 40 rows and no filter, when the link is followed, then the file has 41 lines (the names, then 40 rows), newest first, with the 14 columns above in that order, and `Content-Disposition` names `email-log-` and the site's date.
+- [ ] Given the Failed filter, then the file holds exactly the 7 failed rows; given a search for `ann@`, exactly the rows the list shows for it; given the same day as from and to date, exactly that day's rows (site time zone).
+- [ ] Given rows with content stored, then no header line or body text appears in the file, and no column is named `body`, `headers` or `body_state`.
+- [ ] Given a row whose subject is `=HYPERLINK("http://lab.test","x")` and another whose error begins with `@`, then each cell starts with a single quote, and a subject of `Order, "rush"` and a subject with a line break are quoted and read back whole by a CSV parser.
+- [ ] Given 10,000 rows (the large fixture), then the file has 10,000 rows, no more, the Log tab's link says "newest 10,000", and the request made 20 queries of ours to read the rows, at 500 rows each.
+- [ ] Given each line of the states table, then that answer or text is shown; given no nonce, 403 and no row in the answer.
+- [ ] Given the request log, then the export makes no request to any host but the site, and the Log tab with the link makes the same number of queries of ours as without it.
+
 ## 9. Design
 
 - **Components** (19, one job each; CORE excluded): `Capture` (the five mail hooks, the in-memory list, the catch-all), `Message` (arguments to a record: recipients, subject, attachments), `Source` (which plugin, theme or core file called), `BodyPolicy` (whether and how much content is stored; the two password-email filters), `Log` (the table's writes: insert, result, delete, the cap), `LogQuery` (read-only queries of the table: one row, the list, counts, failures, privacy matches), `Causes` (error to cause key, label, fix, guide link), `Alerts` (when an alert is due; the alert state), `TestEmail`, `Resend`, `Privacy` (exporter, eraser, policy text), `Jobs` (the job definitions on CORE C5: `CleanupJob`, `AlertJob`, `PurgeJob`), `Admin\Screen` (the two tabs, the card, the settings), `Admin\LogTable` (the list, filters and search), `Admin\EmailView` (one email and its sandboxed preview), `Rest` (the routes), `Status` (the status header, the diagnostics block's content), `Cli`, `Lifecycle` (activation, migrations, per-site tables, uninstall).
+- **Components added in v0.2** (1): `Export` (F11: the columns, the cell escaping and the batch loop that writes the CSV file; read-only, one job). The total is 20.
 - **CORE:** C1, C2, C3, C4, C5, C6, C8, C12, C13. C7 (safe HTTP) is not used: the plugin makes no HTTP request. How CORE reaches this repo is settled when the repo is created. No third-party library is bundled.
 - **The mail hooks are the only integration.** The plugin reads no other plugin's options, tables or classes (STANDARDS N9); it works with a mail plugin because that plugin sends through `wp_mail()`.
 - **Table** `{prefix}perfmail_log`, cap 10,000 rows (`perfmail_max_rows`):
@@ -431,6 +467,7 @@ No transient is used. The in-memory list of entries in `Capture` lives for one r
 | `src/Rest.php` | F4 to F8, F10 | administrator, subscriber and logged-out (refused) |
 | `src/Status.php` | F10, F7 | administrator |
 | `src/Cli.php` | F10 | shell user |
+| `src/Export.php` (v0.2) | F11 | administrator, subscriber and logged-out (refused) |
 | `src/Lifecycle.php` | §14, F1 (a site without the table) | administrator, network administrator |
 
 ## 10. Performance budget
@@ -446,6 +483,7 @@ No transient is used. The in-memory list of entries in `Capture` lives for one r
 | A search at 10,000 rows | 2 list queries (the rows and the total), inside the Log tab's 8; under 500 ms (nightly) | large product fixture |
 | `CleanupJob`, `PurgeJob` | 500 rows or 20 seconds per batch; `CleanupJob` with nothing to do: 4 queries of ours (two indexed queries that find nothing, and the read and write of `perfmail_state` for its time) | job runner test |
 | Exporter and eraser | 500 matching rows a page | PHPUnit |
+| **v0.2** The CSV export (F11), a request of its own | one query of ours per 500 rows, 20 at most for 10,000 rows, no `body` or `headers` selected; memory does not grow with the row count; the Log tab with its link: still 8 queries or fewer, 0 more than without | PHPUnit `ExportTest` with a query counter; large product fixture |
 | Site Health → Info (the Copy diagnostics section, F10) | 5 queries of ours or fewer | a test on that screen |
 | Autoloaded options | the two autoloaded values together under 600 bytes with the alert address at its maximum length | autoload test (STANDARDS §4.3) |
 | The release zip | under 1 MB | the build's size check |
@@ -481,6 +519,7 @@ The small product fixture `tests/fixtures/emails` holds the 40 rows of F4; the l
 | F5, F6 | PHPUnit `TestEmailTest`, `ResendTest`; Playwright `resend.spec` | every F5 and F6 criterion |
 | F9 | PHPUnit `PrivacyTest` | every F9 criterion |
 | F10 | Playwright `screen.spec`; PHPUnit `StatusTest`, `CliTest` | both status-header tables, the notes shown together with a red main line; exit codes; CSV output |
+| F11 (v0.2) | PHPUnit `ExportTest` (columns, escaping, filters, the 10,000 limit, no content); Playwright `export.spec` | every F11 criterion; the file read back by a CSV parser equals the rows; a subscriber and a missing nonce get 403 |
 | §11 | nightly conflict and multisite suites | the §11 lines; a new site, an older site and a switched-site email each log to the right table; after a network deactivate and reactivate, every site has its daily `CleanupJob` scheduled |
 | §14 | upgrade and uninstall suites (CORE C12, C14) | the leftover scan is empty after uninstall; with "Keep", only the table, `perfmail_settings` and the event log remain |
 
@@ -491,6 +530,7 @@ Edge cases to test, each with its expected result: `to` as a list with one empty
 - **Outside connections: none.** The plugin makes no HTTP request, loads nothing from another host, and sends nothing to us (STANDARDS N4). The readme's "External services" section says so.
 - **Emails the plugin itself creates,** all through the site's own `wp_mail()` and whatever mailer the site uses: the test email, when the owner presses "Send test email", to the address they typed; "Send again", when the owner presses and confirms it, to the original recipients (To, Cc and Bcc), each named in the confirmation; the failure alert, only while the owner has "Email me when an email fails" on, to the address they set, at most one in 60 minutes.
 - **Personal data stored.** For every logged email: the recipients' addresses, the subject, the From address, attachment file names, the result. With "Keep message content" on: the body and header lines, which can hold anything the site wrote to that person. No IP address, no user id and no name outside stored header lines. Kept for the retention setting (30 days by default) and the cap (10,000 rows); exported and erased through WordPress's own tools by email address (F9). `Privacy` registers privacy-policy text (CORE C13): what is logged, whether content is kept, for how long, and that nothing leaves the site.
+- **The CSV export (v0.2, F11)** is a download to the administrator who asked for it, built from rows already in the log, with no message content. The plugin keeps no copy and sends the file nowhere; what the owner does with the downloaded file is theirs. It stores no new personal data and makes no request, so §13's first line and the readme's "External services" section do not change.
 - **While the plugin is deactivated** nothing is logged and nothing is deleted, so rows can outlast the retention setting until it is activated again (the first `CleanupJob` runs at once) or deleted.
 - **Security beyond STANDARDS §3.** Every stored value came from an email and is treated as untrusted on the way out: escaped as text everywhere, and a body is rendered only inside the sandboxed preview of F4. Search text goes through `$wpdb->esc_like()` and `prepare()`. "Send again" sends only what the row holds, to the row's own To, Cc and Bcc recipients; no route accepts a recipient, a subject or a body except the test email's address. The mailer's user name and password are never read (Must never 6). The alert address is a setting only an administrator can change.
 
@@ -507,6 +547,7 @@ Edge cases to test, each with its expected result: `to` as a list with one empty
 1. **What each mail plugin lets us see.** Some mail plugins send through WordPress's mailer object, some take over through `pre_wp_mail`, and one may define `wp_mail()` itself; which of our five hooks run with each of the five plugins in §11 was not tested. *The developer records it in the conflict suite (milestone 5) and writes the outcome per plugin into the readme's FAQ; a plugin under which every email ends as `unknown` or is not logged, or under which emails can't be sent again (F6 line 6), is listed there by name.* **Answered (2026-12-24, #63):** recorded by `tests/e2e/conflict/` in each plugin's default setup. WP Mail SMTP and Easy WP SMTP replace the mailer object: `wp_mail`, `pre_wp_mail`, `phpmailer_init` and the result hook run, and the row has the result and `mailer` `mail`. FluentSMTP and GoSMTP leave `wp_mail()` to WordPress: all four run as without them. Post SMTP defines `wp_mail()` itself: `pre_wp_mail`, `wp_mail` and the result hook run, `phpmailer_init` doesn't, the row's `mailer` is null, so its emails can't be sent again without a `Content-Type:` line (F6 line 6); the readme's FAQ ("Does it work with my mail plugin?") names it. None leaves every email `unknown` or unlogged.
 2. **The mailer's error texts.** The first five causes of F2 are recognised from PHPMailer's error messages, which were not read for this spec, and WordPress may translate them into the site's language. *The developer records the messages from the PHPMailer bundled with WordPress 6.8 and the newest version, decides whether to match the English text or the translated text, and writes the patterns into the Causes issue (milestone 3).*
 3. **Password emails.** That WordPress calls `wp_mail()` with exactly the `to` and `subject` the two filters of F3 return is what their documentation describes, not something read in the source. *The developer confirms it in WordPress's source for the matrix versions, and if it differs matches on the recipient alone within the same request (milestone 2).*
+4. **Opening the CSV in a spreadsheet (v0.2, F11).** Whether Excel and other spreadsheets show accents and emoji in a UTF-8 file with no byte-order mark was not tested, and it is not known here what each one does. *The developer opens the file from the large fixture in the spreadsheets the team has, decides whether to write the mark, and records the result in the F11 issue before milestone 6 is closed.*
 
 ## 16. Sources
 
