@@ -20,6 +20,30 @@ async function seriousViolations( page: Page ): Promise< string[] > {
 	return violations;
 }
 
+// A real Tab walk in the page's order (SPEC §8 F4): focus starts on `startSelector`, each press moves
+// focus, and the walk stops at the element labelled `stopLabel` (or after 100 presses). Returns the labels visited.
+// The View link is marked with data-perfmail-walk="view" by the caller, since an id would not be a stable label.
+async function tabWalk( page: Page, startSelector: string, stopLabel: string ): Promise< string[] > {
+	await page.locator( startSelector ).focus();
+	const visited: string[] = [];
+	for ( let press = 0; press < 100; press++ ) {
+		await page.keyboard.press( 'Tab' );
+		const label = await page.evaluate( () => {
+			const el = document.activeElement as HTMLElement | null;
+			return el ? ( el.id ? `#${ el.id }` : el.getAttribute( 'data-perfmail-walk' ) || el.tagName.toLowerCase() ) : 'none';
+		} );
+		visited.push( label );
+		if ( label === stopLabel ) {
+			break;
+		}
+	}
+	return visited;
+}
+
+async function markViewLink( page: Page ): Promise< void > {
+	await page.locator( '#the-list tr:first-child .row-actions a', { hasText: 'View' } ).first().evaluate( ( el ) => el.setAttribute( 'data-perfmail-walk', 'view' ) );
+}
+
 test.describe( 'Org pain suite: accessibility', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		await setPluginStatus( requestUtils, 'active' );
@@ -57,24 +81,11 @@ test.describe( 'Org pain suite: accessibility', () => {
 	test( 'keyboard: from the Result filter, Tab reaches the top bulk action, then the first row\'s View link, then Enter opens the email view', async ( { page } ) => {
 		fortyRows();
 		await page.goto( LOG );
-
-		// A real Tab walk in the page's order (SPEC §8 F4): every press moves focus, and the walk stops at the View link.
 		await page.locator( '#perfmail-status' ).focus();
 		await expect( page.locator( '#perfmail-status' ), 'the Result filter takes focus' ).toBeFocused();
-		await page.locator( '#the-list tr:first-child .row-actions a', { hasText: 'View' } ).first().evaluate( ( el ) => el.setAttribute( 'data-perfmail-walk', 'view' ) );
+		await markViewLink( page );
 
-		const visited: string[] = [];
-		for ( let press = 0; press < 100; press++ ) {
-			await page.keyboard.press( 'Tab' );
-			const label = await page.evaluate( () => {
-				const el = document.activeElement as HTMLElement | null;
-				return el ? ( el.id ? `#${ el.id }` : el.getAttribute( 'data-perfmail-walk' ) || el.tagName.toLowerCase() ) : 'none';
-			} );
-			visited.push( label );
-			if ( label === 'view' ) {
-				break;
-			}
-		}
+		const visited = await tabWalk( page, '#perfmail-status', 'view' );
 
 		expect( visited[ 0 ], 'the first Tab leaves the Result filter' ).not.toBe( '#perfmail-status' );
 		expect( visited, 'the top bulk action is reached' ).toContain( '#bulk-action-selector-top' );
@@ -84,5 +95,17 @@ test.describe( 'Org pain suite: accessibility', () => {
 		await page.keyboard.press( 'Enter' );
 		await expect( page.locator( 'dl.perfmail-email' ), 'the email view opens' ).toBeVisible();
 		expect( page.url() ).not.toBe( LOG );
+	} );
+
+	test( 'keyboard self-check: with the top bulk action out of the Tab order, the walk does not visit it', async ( { page } ) => {
+		// The walk above can only fail if the bulk action is reachable by Tab; this proves the walk would notice it missing.
+		fortyRows();
+		await page.goto( LOG );
+		await page.locator( '#bulk-action-selector-top' ).evaluate( ( el ) => el.setAttribute( 'tabindex', '-1' ) );
+		await markViewLink( page );
+
+		const visited = await tabWalk( page, '#perfmail-status', 'view' );
+
+		expect( visited, 'the bulk action is not in the walk once removed from the Tab order' ).not.toContain( '#bulk-action-selector-top' );
 	} );
 } );
