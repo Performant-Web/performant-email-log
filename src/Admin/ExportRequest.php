@@ -25,8 +25,8 @@ final class ExportRequest {
 	/**
 	 * Check the request and send the file.
 	 *
-	 * @param resource|null $stream An open stream for the file; php://output by default.
-	 * @param bool          $stop   Whether to stop the request afterwards (false in tests).
+	 * @param mixed $stream An open stream for the file; php://output by default.
+	 * @param bool  $stop   Whether to stop the request afterwards (false in tests).
 	 */
 	public static function handle( $stream = null, bool $stop = true ): void {
 		if ( ! current_user_can( Screen::capability() ) ) {
@@ -49,7 +49,8 @@ final class ExportRequest {
 				header( $line );
 			}
 		}
-		$stream = $stream ?? fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		// admin-post.php passes the action name as the first argument, so anything but a stream means the response.
+		$stream = is_resource( $stream ) ? $stream : fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		if ( false !== $stream ) {
 			Export::write( $stream, $filters );
 		}

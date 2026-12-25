@@ -229,6 +229,61 @@ class LogTableTest extends LabTestCase {
 		$this->assertSame( 40, substr_count( $html, '<tr' ) - 2 );
 	}
 
+	/**
+	 * The export link's query arguments, or null when there is no link.
+	 *
+	 * @param string $html The rendered list.
+	 * @return array<string, string>|null
+	 */
+	private function export_args( string $html ): ?array {
+		if ( ! preg_match( '/<a class="button" href="([^"]*perfmail_export[^"]*)">([^<]*)</', $html, $m ) ) {
+			return null;
+		}
+		$url = html_entity_decode( $m[1] );
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $args );
+		$args['_text'] = $m[2];
+		return $args;
+	}
+
+	public function test_the_export_link_carries_only_the_active_filters_and_a_nonce() {
+		$args = $this->export_args( $this->html( array( 'status' => 'failed' ) ) );
+		$this->assertNotNull( $args );
+		$this->assertSame( 'perfmail_export', $args['action'] );
+		$this->assertSame( 'failed', $args['status'] );
+		$this->assertNotFalse( wp_verify_nonce( $args['_wpnonce'], 'perfmail_export' ) );
+		$this->assertSame( array( 'action', 'status', '_wpnonce', '_text' ), array_keys( $args ) );
+		$this->assertSame( 'Export to CSV', $args['_text'] );
+	}
+
+	public function test_no_export_link_without_rows_or_matches() {
+		$this->assertNull( $this->export_args( $this->html( array( 's' => 'zzz-none' ) ) ) );
+		$this->drop_rows();
+		$this->assertNull( $this->export_args( $this->html() ) );
+	}
+
+	public function test_over_10000_rows_the_link_says_so() {
+		global $wpdb;
+		$row = array_diff_key( $this->rows[0], array( 'id' => 1 ) );
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		$cols = '`' . implode( '`,`', array_keys( $row ) ) . '`';
+		$vals = $wpdb->prepare( '(' . implode( ',', array_fill( 0, count( $row ), '%s' ) ) . ')', array_values( $row ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders
+		$wpdb->query( 'INSERT INTO ' . Lifecycle::table() . ' (' . $cols . ') VALUES ' . implode( ',', array_fill( 0, 10005, $vals ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
+		$html = $this->html();
+		$this->assertSame( 'Export the newest 10,000 to CSV', $this->export_args( $html )['_text'] );
+		$this->assertStringContainsString( 'The file holds the newest 10,000 of 10,005. Narrow the dates to get the rest.', $html );
+	}
+
+	public function test_the_export_link_adds_no_query() {
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$this->html();
+		$with = $wpdb->num_queries - $before;
+		$this->assertLessThanOrEqual( 8, $with );
+		$before = $wpdb->num_queries;
+		$this->html( array( 's' => 'zzz-none' ) );
+		$this->assertLessThanOrEqual( $with, $wpdb->num_queries - $before );
+	}
+
 	private function drop_rows(): void {
 		global $wpdb;
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery

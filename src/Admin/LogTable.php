@@ -8,6 +8,7 @@
 namespace Performant\EmailLog\Admin;
 
 use Performant\EmailLog\Causes;
+use Performant\EmailLog\Export;
 use Performant\EmailLog\LogQuery;
 use Performant\EmailLog\Resend;
 use Performant\EmailLog\Source;
@@ -90,7 +91,7 @@ final class LogTable extends \WP_List_Table {
 			)
 		);
 		$this->items = LogQuery::list( $this->filters, $page, self::PER_PAGE );
-		$this->filter_form( (bool) $active );
+		$this->filter_form( (bool) $active, $total );
 		echo '<form method="post" id="perfmail-list">';
 		$this->display();
 		echo '</form>';
@@ -100,8 +101,9 @@ final class LogTable extends \WP_List_Table {
 	 * The filter and search form (a GET form, so the filters stay in the address).
 	 *
 	 * @param bool $active Whether any filter is set.
+	 * @param int  $total  How many emails match the filters.
 	 */
-	private function filter_form( bool $active ): void {
+	private function filter_form( bool $active, int $total ): void {
 		$states = array(
 			''        => __( 'All results', 'performant-email-log' ),
 			'sent'    => __( 'Sent', 'performant-email-log' ),
@@ -121,7 +123,39 @@ final class LogTable extends \WP_List_Table {
 		if ( $active ) {
 			echo ' <a href="' . esc_url( Screen::url( 'log' ) ) . '">' . esc_html__( 'Clear filters', 'performant-email-log' ) . '</a>';
 		}
+		if ( $total > 0 ) {
+			echo ' ' . $this->export_link( $total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in export_link().
+		}
 		echo '</form>';
+		if ( $total > Export::MAX_ROWS ) {
+			printf(
+				'<p class="description">%s</p>',
+				esc_html(
+					sprintf(
+						/* translators: 1: 10,000, 2: the number of matching emails. */
+						__( 'The file holds the newest %1$s of %2$s. Narrow the dates to get the rest.', 'performant-email-log' ),
+						number_format_i18n( Export::MAX_ROWS ),
+						number_format_i18n( $total )
+					)
+				)
+			);
+		}
+	}
+
+	/**
+	 * The Export to CSV button: a nonce link carrying only the active filters.
+	 *
+	 * @param int $total How many emails match the filters.
+	 */
+	private function export_link( int $total ): string {
+		$url = wp_nonce_url(
+			add_query_arg( array_map( 'rawurlencode', array_filter( $this->filters ) ), admin_url( 'admin-post.php?action=perfmail_export' ) ),
+			'perfmail_export'
+		);
+		$max = number_format_i18n( Export::MAX_ROWS );
+		/* translators: %s: 10,000. */
+		$text = $total > Export::MAX_ROWS ? sprintf( __( 'Export the newest %s to CSV', 'performant-email-log' ), $max ) : __( 'Export to CSV', 'performant-email-log' );
+		return '<a class="button" href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a>';
 	}
 
 	/**
