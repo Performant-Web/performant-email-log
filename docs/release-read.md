@@ -79,6 +79,10 @@ Activated (already active); sent two emails with WP-CLI: a plain one to one addr
 
 Slow or moving: one navigation to the email view timed out at 10 seconds on the first load (the next load of the settings tab was fine). I did not reproduce it or time it, so I cannot say it is the plugin. Nothing visibly moved while the pages loaded.
 
+## Visual baselines
+
+Read on 2026-12-25 for issue #112, from the `log-failed` ltr and rtl images that #113 regenerated after the row actions moved to the Subject cell (#103). Both were compared as images with the pair they replaced (the parent of #113's merge). The only pixels that differ are the seven Subject links in each image, sitting about 2 px higher (ltr x 463–535, rtl x 564–635, rows from y 775 to 1096). Header, filters, the table frame, the other columns and the rest of the page are unchanged. The Time column is masked in the baseline, and the row actions are hidden until hover, so neither shows. The dev site had no seeded rows to inspect in the DOM, so the 2 px shift is explained by the row actions being in the Subject cell, not measured. The next nightly's `log-failed` result is the real check; it runs after merge.
+
 ## Found
 
 - Issue #101: at phone width the list hides subject, recipient and result behind a per-row toggle, because the time column is the primary one. Filed with Decisions and `ready`. Not fixed here: it moves the row actions and changes the visual snapshots.
