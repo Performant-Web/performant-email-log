@@ -233,4 +233,27 @@ class LogTableTest extends LabTestCase {
 		global $wpdb;
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
 	}
+
+	/**
+	 * The phone-width rule Screen::enqueue() adds to the list's stylesheet, as one string.
+	 */
+	private function list_style(): string {
+		return implode( "\n", (array) wp_styles()->get_data( 'list-tables', 'after' ) );
+	}
+
+	public function test_our_screen_adds_the_phone_width_rule_to_the_list_style() {
+		Screen::enqueue( 'tools_page_' . Screen::SLUG );
+		$css = $this->list_style();
+		$this->assertStringContainsString( '@media screen and (max-width: 782px)', $css );
+		$this->assertStringContainsString( 'td.column-time', $css );
+		$this->assertStringContainsString( 'td.column-to', $css );
+	}
+
+	public function test_other_screens_get_no_phone_width_rule() {
+		global $wp_styles;
+		$wp_styles = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fresh stylesheet registry for this test only.
+		Screen::enqueue( 'index.php' );
+		$this->assertSame( '', $this->list_style() );
+		$wp_styles = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset for later tests.
+	}
 }
