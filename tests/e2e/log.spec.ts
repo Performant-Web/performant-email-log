@@ -57,3 +57,34 @@ test.describe( 'Log tab', () => {
 		await context.close();
 	} );
 } );
+
+// SPEC §8 F4 at phone width: core hides only the cells after the primary one, so Time and To come before it and
+// stay shown. Screen::enqueue() hides them in a collapsed row (design-guidance: screens readable at 390 px).
+test.describe( 'Log tab at 390 px', () => {
+	test.use( { viewport: { width: 390, height: 844 } } );
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		await setPluginStatus( requestUtils, 'active' );
+		testsCli( `wp eval 'global $wpdb; $wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}perfmail_log" );' && wp eval-file ${ FIXTURE }` );
+	} );
+
+	test.afterAll( () => {
+		testsCli( `wp eval 'global $wpdb; $wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}perfmail_log" );'` );
+	} );
+
+	test( 'a collapsed row shows its checkbox and Subject; opening it shows Time and To; hovering shows the actions', async ( { page } ) => {
+		await page.goto( SCREEN );
+		const row = page.locator( '#the-list tr' ).first();
+
+		await expect( row.locator( 'td.column-time' ) ).toBeHidden();
+		await expect( row.locator( 'td.column-to' ) ).toBeHidden();
+		await expect( row.locator( '.column-subject' ) ).toBeVisible();
+
+		await row.locator( '.toggle-row' ).last().click();
+		await expect( row.locator( 'td.column-time' ) ).toBeVisible();
+		await expect( row.locator( 'td.column-to' ) ).toBeVisible();
+
+		await row.hover();
+		await expect( row.getByRole( 'link', { name: 'View', exact: true } ) ).toBeVisible();
+	} );
+} );

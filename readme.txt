@@ -111,6 +111,7 @@ An address is invalid, was rejected, or no recipient was given ("Invalid address
 * Send again: a logged email whose message content was stored whole, with no attachments and 50 recipients at most, can be sent once more to the same To, Cc and Bcc recipients, after a confirmation that names every address. The new email is logged as "Sent again" with a link to the original; when an email can't be sent again, its view says why.
 * Send a test email from the Log tab to an address you choose, and see at once whether WordPress handed it to the mailer, with the cause and fix when it failed.
 * A failed email shows its cause and a fix beside the mailer's error, word for word: in the list, in the email view and in the red status header.
+* On a phone (390 px wide), a collapsed row in the Log list shows its checkbox and Subject only; "Show more details" shows Time and To with their labels.
 * The status header shows notes under its main line: when the last email could not be logged, and when another plugin replaces WordPress's mail function. A green or grey header with a note turns amber.
 * The email view: one logged email with every stored field and a sandboxed HTML preview that makes no request and runs no script.
 * Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.

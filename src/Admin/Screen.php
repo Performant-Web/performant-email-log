@@ -57,7 +57,13 @@ final class Screen {
 	}
 
 	/**
-	 * Load the list's script on our screen only (admin_enqueue_scripts).
+	 * At phone width core hides only the cells after the primary one (Subject), so Time and To, which come before it,
+	 * would overlap in a collapsed row. Hide them until the row is opened; core shows the other cells then.
+	 */
+	private const PHONE_LIST_CSS = '@media screen and (max-width: 782px) { .wp-list-table.emails thead th.column-time, .wp-list-table.emails thead th.column-to, .wp-list-table.emails tbody tr:not(.is-expanded) td.column-time, .wp-list-table.emails tbody tr:not(.is-expanded) td.column-to { display: none; } }';
+
+	/**
+	 * Load the list's script and its phone-width rule on our screen only (admin_enqueue_scripts).
 	 *
 	 * @param string $hook The admin page's hook suffix.
 	 */
@@ -65,6 +71,7 @@ final class Screen {
 		if ( 'tools_page_' . self::SLUG !== $hook ) {
 			return;
 		}
+		wp_add_inline_style( 'list-tables', self::PHONE_LIST_CSS );
 		wp_enqueue_script( 'perfmail-log', plugins_url( 'assets/js/log.js', PERFMAIL_FILE ), array( 'wp-api-fetch', 'wp-i18n' ), PERFMAIL_VERSION, true );
 		wp_set_script_translations( 'perfmail-log', 'performant-email-log' );
 		if ( isset( $_GET['tab'] ) && 'settings' === $_GET['tab'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading which tab is shown.
