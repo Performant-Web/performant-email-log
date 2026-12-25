@@ -191,6 +191,30 @@ class LogTableTest extends LabTestCase {
 		$this->assertSame( array( 'cb', 'time', 'to', 'subject', 'result', 'source' ), array_keys( $table->get_columns() ) );
 	}
 
+	/**
+	 * The row actions belong to the subject cell (the phone's primary column), never to the time cell.
+	 */
+	public function test_row_actions_sit_in_the_subject_cell_not_the_time_cell() {
+		$item = LogQuery::list( array(), 1, 1 )[0];
+		ob_start();
+		( new LogTable( array() ) )->single_row( $item );
+		$row = (string) ob_get_clean();
+		// The subject cell is a <th> (the primary column); the others are <td>.
+		$this->assertSame( 1, preg_match( '/<(?:th|td)[^>]*\bcolumn-subject\b[^>]*>(.*?)<\/th>/s', $row, $subject ) );
+		$this->assertSame( 1, preg_match( '/<td[^>]*\bcolumn-time\b[^>]*>(.*?)<\/td>/s', $row, $time ) );
+		$this->assertStringContainsString( 'row-actions', $subject[1] );
+		$this->assertStringNotContainsString( 'row-actions', $time[1] );
+	}
+
+	/**
+	 * The Time cell is UTC in the database and the site's time zone on screen.
+	 */
+	public function test_the_time_cell_shows_the_created_time_in_the_site_zone() {
+		update_option( 'timezone_string', 'Europe/Berlin' );
+		$table = new LogTable( array() );
+		$this->assertSame( '2026-12-20 11:00:00', $table->column_default( array( 'created' => '2026-12-20 10:00:00' ), 'time' ) );
+	}
+
 	public function test_capability_is_filterable() {
 		$this->assertSame( 'manage_options', Screen::capability() );
 		add_filter( 'perfmail_capability', static fn() => 'edit_posts' );
