@@ -142,6 +142,35 @@ final class LogQuery {
 	}
 
 	/**
+	 * One batch of rows for the CSV export, newest first, after the last row already written (SPEC §8 F11).
+	 * Never selects body, headers, body_state or addresses.
+	 *
+	 * @param array<string, string>                $filters As for list().
+	 * @param array{created: string, id: int}|null $after   The last row written, or null for the first batch.
+	 * @param int                                  $limit   Rows at most.
+	 * @return array<int, array<string, string|null>>|null Null when the database reported an error.
+	 */
+	public static function batch( array $filters, ?array $after, int $limit ): ?array {
+		global $wpdb;
+
+		list( $where, $args ) = self::where( $filters );
+		if ( null !== $after ) {
+			$where .= ( '' === $where ? ' WHERE ' : ' AND ' ) . '(created < %s OR (created = %s AND id < %d))';
+			$args[] = $after['created'];
+			$args[] = $after['created'];
+			$args[] = (int) $after['id'];
+		}
+		$args  = array_merge( array( Lifecycle::table() ), $args, array( $limit ) );
+		$state = Log::silence();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Our own table; fixed fragments, 500 rows a query (SPEC §10).
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created, status, origin, recipients, from_email, subject, cause, error, source, mailer, attachments FROM %i' . $where . ' ORDER BY created DESC, id DESC LIMIT %d', $args ), ARRAY_A );
+		$fail = '' !== (string) $wpdb->last_error;
+		Log::finish( $state );
+
+		return $fail || ! is_array( $rows ) ? null : $rows;
+	}
+
+	/**
 	 * How many rows match the filters.
 	 *
 	 * @param array<string, string> $filters As for list().
