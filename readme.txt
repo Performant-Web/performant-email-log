@@ -63,15 +63,17 @@ It creates three emails itself, all through the site's own mailer:
 
 = Does it work with my mail plugin? =
 
-Yes: each email is logged once, and we never change or stop it. Tested in each plugin's default setup, with no mail service connected:
+Yes. In each plugin's default setup, with no mail service connected, a test email was logged once, and we did not change or stop it:
 
-* WP Mail SMTP (4.11.0): every email is logged with its result (Sent, or Failed with the mailer's error) and can be sent again.
-* FluentSMTP (2.6.0): every email is logged with its result and can be sent again.
-* Easy WP SMTP (2.16.0): every email is logged with its result (Sent, or Failed with the mailer's error) and can be sent again.
-* GoSMTP (1.2.6): every email is logged with its result and can be sent again.
+* WP Mail SMTP (4.11.0): every email is logged with its result (Sent, or Failed with the mailer's error).
+* FluentSMTP (2.6.0): every email is logged with its result.
+* Easy WP SMTP (2.16.0): every email is logged with its result (Sent, or Failed with the mailer's error).
+* GoSMTP (1.2.6): every email is logged with its result.
 * Post SMTP (4.0.4): every email is logged with its result, but Post SMTP sends without WordPress's mailer, so whether an email was plain text or HTML is not recorded, and its emails can't be sent again unless they carried a Content-Type header line.
 
-No mail plugin we tested leaves every email as "No result" or unlogged.
+With none of them was the test email left as "No result" or unlogged.
+
+None of the first four adds a reason against sending an email again. The usual limits still apply: content stored whole, no attachments, 50 recipients at most.
 
 = "Could not instantiate mail function." =
 
