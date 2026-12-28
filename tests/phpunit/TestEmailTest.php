@@ -86,6 +86,19 @@ class TestEmailTest extends LabTestCase {
 		$this->assertSame( 0, LogQuery::count( array() ) );
 	}
 
+	public function test_a_hostile_to_is_400_and_sends_nothing(): void {
+		foreach ( array( array( 'owner@lab.test' ), '<script>', str_repeat( 'a', 255 ) ) as $to ) {
+			$request = new WP_REST_Request( 'POST', '/performant-email-log/v1/test' );
+			$request->set_header( 'content-type', 'application/json' );
+			$request->set_body( (string) wp_json_encode( array( 'to' => $to ) ) );
+			$response = rest_get_server()->dispatch( $request );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'perfmail_bad_address', $response->get_data()['code'] );
+		}
+		$this->assertCount( 0, perfmail_lab_sent() );
+		$this->assertSame( 0, LogQuery::count( array() ) );
+	}
+
 	public function test_without_the_table_the_answer_says_it_was_not_logged(): void {
 		global $wpdb;
 		$this->enable_lab( 'Perfmail_Lab_Nocreate' );

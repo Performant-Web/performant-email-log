@@ -92,6 +92,26 @@ class EmailViewTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '—', $html );
 	}
 
+	public function test_markup_in_the_subject_and_address_is_printed_as_text() {
+		$id   = $this->row(
+			array(
+				'subject'    => '<script>alert(1)</script>',
+				'recipients' => wp_json_encode(
+					array(
+						'to'  => array( '<b>x</b> <ann@lab.test>' ),
+						'cc'  => array(),
+						'bcc' => array(),
+					)
+				),
+			)
+		);
+		$html = $this->view( (string) $id );
+		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt;', $html );
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringNotContainsString( '<b>x</b>', $html );
+		$this->assertStringContainsString( '&lt;b&gt;x&lt;/b&gt;', $html );
+	}
+
 	public function test_plain_text_body_is_escaped() {
 		$id   = $this->row(
 			array(

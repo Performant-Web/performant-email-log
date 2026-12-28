@@ -127,6 +127,45 @@ class LogTableTest extends LabTestCase {
 		$this->assertSame( array(), $this->ids( array( 's' => 'ann_@' ) ) );
 	}
 
+	public function test_hostile_filters_are_ignored(): void {
+		$query = array(
+			'status' => '<script>',
+			'from'   => 'yesterday',
+			'to'     => '2026-02-30',
+			's'      => array( 'x' ),
+		);
+		$html  = $this->html( $query );
+		$this->assertSame( 40, substr_count( $html, 'class="perfmail-delete' ) );
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertSame( 40, substr_count( $this->html( array( 'status' => array( 'sent' ) ) ), 'class="perfmail-delete' ) );
+	}
+
+	public function test_markup_in_a_subject_or_address_is_printed_as_text_and_the_search_box_is_escaped(): void {
+		global $wpdb;
+		$base = $this->rows[0];
+		unset( $base['id'] );
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			Lifecycle::table(),
+			array_merge(
+				$base,
+				array(
+					'subject'    => '<script>alert(1)</script>',
+					'recipients' => wp_json_encode( array( 'to' => array( '<b>x</b> <ann@lab.test>' ) ) ),
+					'addresses'  => ' ann@lab.test ',
+				)
+			)
+		);
+		$html = $this->html( array( 's' => '"><script>alert(2)</script>' ) );
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringContainsString( 'value="&quot;&gt;&lt;script&gt;', $html );
+
+		$html = $this->html();
+		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt;', $html );
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringNotContainsString( '<b>x</b>', $html );
+		$this->assertStringContainsString( '&lt;b&gt;x&lt;/b&gt;', $html );
+	}
+
 	public function test_a_day_in_the_site_time_zone() {
 		update_option( 'timezone_string', 'Pacific/Auckland' );
 		$zone = wp_timezone();

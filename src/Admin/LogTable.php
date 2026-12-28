@@ -49,12 +49,13 @@ final class LogTable extends \WP_List_Table {
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A read-only list; every value is checked below.
 		$query         = wp_unslash( $query ?? $_GET );
-		$status        = (string) ( $query['status'] ?? '' );
+		$status        = $query['status'] ?? '';
+		$text          = $query['s'] ?? '';
 		$this->filters = array(
 			'status' => in_array( $status, array( 'sent', 'failed', 'unknown' ), true ) ? $status : '',
 			'from'   => self::date( $query['from'] ?? '' ),
 			'to'     => self::date( $query['to'] ?? '' ),
-			's'      => trim( (string) ( $query['s'] ?? '' ) ),
+			's'      => is_string( $text ) ? trim( $text ) : '',
 		);
 		// No Screen Options, so no column is ever hidden by a stored preference; no column sorting.
 		$this->_column_headers = array( $this->get_columns(), array(), array(), 'subject' );
