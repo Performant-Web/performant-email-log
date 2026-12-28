@@ -131,6 +131,16 @@ class ExportHandlerTest extends CleanupTestCase {
 		);
 	}
 
+	public function test_markup_and_lists_in_the_filters_answer_400_and_write_no_csv(): void {
+		$this->log( 2 );
+		$this->as_role( 'administrator' );
+		foreach ( array( array( 's' => array( 'x' ) ), array( 'status' => array( 'sent' ) ), array( 'status' => '<script>' ), array( 'from' => '<script>' ), array( 'to' => '2026-02-30' ) ) as $query ) {
+			list( $text, , $status ) = $this->request( $query );
+			$this->assertSame( 400, $status );
+			$this->assertSame( '', $text );
+		}
+	}
+
 	public function test_the_logged_out_handler_redirects_to_the_login_page(): void {
 		$this->log( 2 );
 		wp_set_current_user( 0 );

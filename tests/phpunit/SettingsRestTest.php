@@ -106,6 +106,25 @@ class SettingsRestTest extends WP_UnitTestCase {
 		$this->assertSame( 30, Screen::settings()['retention_days'] );
 	}
 
+	public function test_retention_days_as_text_or_a_list_is_refused(): void {
+		foreach ( array( 'thirty', '<script>', array( 30 ), '30 ' ) as $days ) {
+			$response = $this->save( array( 'retention_days' => $days ) );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'perfmail_bad_value', $response->get_data()['code'] );
+			$this->assertSame( 'retention_days', $response->get_data()['data']['field'] );
+		}
+		$this->assertFalse( get_option( 'perfmail_settings' ) );
+	}
+
+	public function test_a_hostile_alert_address_is_refused_and_nothing_is_saved(): void {
+		foreach ( array( '<script>@x', str_repeat( 'a', 250 ) . '@lab.test', array( 'a@lab.test' ) ) as $address ) {
+			$response = $this->save( array( 'alert_address' => $address ) );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'perfmail_bad_address', $response->get_data()['code'] );
+		}
+		$this->assertFalse( get_option( 'perfmail_settings' ) );
+	}
+
 	public function test_lowering_starts_the_cleanup_and_raising_does_not(): void {
 		$this->save( array( 'retention_days' => 90 ) );
 		$this->assertFalse( wp_next_scheduled( 'perfmail_job_cleanup' ) );

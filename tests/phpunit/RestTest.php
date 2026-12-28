@@ -114,6 +114,40 @@ class RestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A non-numeric id matches no route, so WordPress answers 404 and no row changes.
+	 */
+	public function test_a_non_integer_id_in_the_path_is_no_route(): void {
+		foreach ( array(
+			'DELETE' => '/emails/abc',
+			'POST'   => '/emails/abc/resend',
+		) as $method => $route ) {
+			$response = $this->call( $method, $route );
+			$this->assertSame( 404, $response->get_status() );
+			$this->assertSame( 'rest_no_route', $response->get_data()['code'] );
+		}
+		$this->assertSame( 40, $this->remaining() );
+	}
+
+	public function test_ids_as_a_string_or_with_markup_are_400(): void {
+		foreach ( array( '1,2', array( '<script>' ), array( 1.5 ), array( '1; DROP' ) ) as $ids ) {
+			$response = $this->call( 'POST', '/emails/delete', array( 'ids' => $ids ) );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'perfmail_bad_ids', $response->get_data()['code'] );
+		}
+		$this->assertSame( 40, $this->remaining() );
+	}
+
+	public function test_a_purge_of_something_else_is_400_and_starts_no_job(): void {
+		foreach ( array( '<script>', array( 'all' ), 'ALL', '' ) as $what ) {
+			$response = $this->call( 'POST', '/purge', array( 'what' => $what ) );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'perfmail_bad_value', $response->get_data()['code'] );
+		}
+		$this->assertSame( 40, $this->remaining() );
+		$this->assertFalse( \Performant\EmailLog\Jobs\PurgeJob::progress()['running'] ?? false );
+	}
+
+	/**
 	 * A visitor without the capability is refused.
 	 *
 	 * @dataProvider visitors
