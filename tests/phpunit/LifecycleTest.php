@@ -129,6 +129,107 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( '1', get_option( 'perfmail_db_version' ) );
 	}
 
+	/**
+	 * Insert rows with only the NOT NULL columns set; returns their ids.
+	 *
+	 * @param int $count How many rows.
+	 * @return int[]
+	 */
+	private function insert_rows( int $count ): array {
+		global $wpdb;
+		$ids = array();
+		for ( $i = 1; $i <= $count; $i++ ) {
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				Lifecycle::table(),
+				array(
+					'created'    => "2026-01-0$i 00:00:00",
+					'status'     => 'sent',
+					'subject'    => "Subject $i",
+					'recipients' => '',
+					'addresses'  => '',
+				)
+			);
+			$ids[] = (int) $wpdb->insert_id;
+		}
+		return $ids;
+	}
+
+	/**
+	 * Every log row's id, subject and status, in id order.
+	 *
+	 * @return array<int, array<string, string>>
+	 */
+	private function rows(): array {
+		global $wpdb;
+		return $wpdb->get_results( 'SELECT id, subject, status FROM ' . Lifecycle::table() . ' ORDER BY id', ARRAY_A ); // phpcs:ignore WordPress.DB
+	}
+
+	public function test_upgrade_from_an_older_version_keeps_rows_and_settings() {
+		Lifecycle::activate( false );
+		$settings = array(
+			'store_bodies'   => true,
+			'retention_days' => 30,
+		);
+		update_option( 'perfmail_settings', $settings );
+		$ids    = $this->insert_rows( 3 );
+		$before = $this->rows();
+		update_option( 'perfmail_db_version', '0' );
+
+		Lifecycle::maybe_upgrade();
+
+		$this->assertSame( Lifecycle::DB_VERSION, get_option( 'perfmail_db_version' ) );
+		$this->assertCount( 3, $before );
+		$this->assertSame( $before, $this->rows(), 'Rows keep their id, subject and status.' );
+		$this->assertSame( $ids, array_map( 'intval', array_column( $this->rows(), 'id' ) ) );
+		$this->assertSame( $settings, get_option( 'perfmail_settings' ) );
+		delete_option( 'perfmail_settings' );
+	}
+
+	public function test_upgrade_at_the_current_version_runs_no_schema_query() {
+		Lifecycle::activate( false );
+		$this->insert_rows( 1 );
+		$before = $this->rows();
+
+		$statements = array();
+		$watch      = static function ( $sql ) use ( &$statements ) {
+			$statements[] = $sql;
+			return $sql;
+		};
+
+		add_filter( 'query', $watch );
+		Lifecycle::maybe_upgrade();
+		remove_filter( 'query', $watch );
+
+		$schema = array_filter( $statements, static fn( $sql ) => 1 === preg_match( '/^\s*(CREATE|ALTER|DROP)\b/i', $sql ) );
+		$this->assertSame( array(), array_values( $schema ) );
+		$this->assertSame( Lifecycle::DB_VERSION, get_option( 'perfmail_db_version' ) );
+		$this->assertSame( $before, $this->rows() );
+	}
+
+	public function test_running_the_upgrade_twice_gives_the_same_result() {
+		Lifecycle::activate( false );
+		$settings = array(
+			'store_bodies'   => true,
+			'retention_days' => 30,
+		);
+		update_option( 'perfmail_settings', $settings );
+		$this->insert_rows( 3 );
+		$before = $this->rows();
+		update_option( 'perfmail_db_version', '0' );
+		Lifecycle::maybe_upgrade();
+		$once = $this->rows();
+
+		// Force the upgrade again: the second run must not depend on the version being stale.
+		update_option( 'perfmail_db_version', '0' );
+		Lifecycle::maybe_upgrade();
+
+		$this->assertSame( $before, $once );
+		$this->assertSame( $once, $this->rows() );
+		$this->assertSame( Lifecycle::DB_VERSION, get_option( 'perfmail_db_version' ) );
+		$this->assertSame( $settings, get_option( 'perfmail_settings' ) );
+		delete_option( 'perfmail_settings' );
+	}
+
 	public function test_uninstall_removes_everything() {
 		Lifecycle::activate( false );
 		update_option( 'perfmail_settings', array( 'a' => 1 ) );
