@@ -35,6 +35,8 @@ compose.yaml
 bin
 docker
 .check-logs
+# Internal release review of v0.1 (issue #100): a dated working note, not user documentation.
+docs/release-read.md
 
 # The developer run checks out the factory and writes sandbox stubs next to the plugin;
 # Plugin Check builds the dist from the live checkout (Fable as Developer, 12-14).
