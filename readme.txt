@@ -105,20 +105,19 @@ An address is invalid, was rejected, or no recipient was given ("Invalid address
 == Changelog ==
 
 = 0.1.0 =
-* In development.
-* FAQ: "Does it work with my mail plugin?" gives the tested result with WP Mail SMTP, FluentSMTP, Easy WP SMTP, GoSMTP and Post SMTP.
-* At the foot of both tabs: "Keep the log and settings when the plugin is deleted" (off; deleting the plugin removes everything unless you tick it), and a Copy diagnostics block for support, also shown in Tools → Site Health → Info. The block lists versions, active plugins and theme, counts, switches and job state; it never holds an address, a subject, message text or an error text.
-* WP-CLI: `wp performant-email-log list` (filters, `--limit`, `--format=table|json|csv`), `test <address>`, `prune [--days=<n>] [--all]` and `status`. Exit codes: 0 finished, 1 stopped on an error, 2 a value refused.
-* Failure alert by email, off until you switch it on ("Email me when an email fails" on the Settings tab, with the address to send it to): while it is on, failed emails send one plain-text alert to the address you set, at most one an hour, listing the 10 newest failures with their cause, and never naming a recipient. A failed alert is shown, never alerted about. Deactivating stops a scheduled alert. When the alert itself can't be sent, the status header says so; switching the alert off clears that note.
-* A card at the top of the Log tab, shown until you answer it, offers "Keep message content" and the failure alert, both unticked: Save or No thanks.
-* Send again: a logged email whose message content was stored whole, with no attachments and 50 recipients at most, can be sent once more to the same To, Cc and Bcc recipients, after a confirmation that names every address. The new email is logged as "Sent again" with a link to the original; when an email can't be sent again, its view says why.
-* Send a test email from the Log tab to an address you choose, and see at once whether WordPress handed it to the mailer, with the cause and fix when it failed.
-* A failed email shows its cause and a fix beside the mailer's error, word for word: in the list, in the email view and in the red status header.
-* On a phone (390 px wide), a collapsed row in the Log list shows its checkbox and Subject only; "Show more details" shows Time and To with their labels.
-* The status header shows notes under its main line: when the last email could not be logged, and when another plugin replaces WordPress's mail function. A green or grey header with a note turns amber.
-* The email view: one logged email with every stored field and a sandboxed HTML preview that makes no request and runs no script.
-* Background jobs (Action Scheduler when present, otherwise WP-Cron) and an event log of counts only; deactivation stops the jobs, uninstall removes them.
-* Retention: logged emails older than the Settings tab's "Keep logged emails for" (7, 30, 90 or 365 days; 30 by default) are deleted once a day, and the log keeps at most 10,000 emails, oldest deleted first.
-* Settings tab: "Empty the log" and "Delete stored messages", each after a confirmation that names the number of emails, run in the background 500 rows at a time with progress and a Cancel button.
-* Message content: "Keep message content" on the Settings tab (off by default) stores each email's body and header lines, up to 100 KB of the body and 4,000 bytes of header lines. WordPress's password-reset and new-user emails are never stored. Switching it off stops storing; content already stored stays until deleted.
-* Privacy: Tools → Export Personal Data and Erase Personal Data cover the log. Export lists each logged email sent to the address (time, subject, result, To, Cc or Bcc), with the message only when that address was its sole recipient; erase deletes every logged email that names the address. Suggested privacy-policy text says what is logged, for how long, and that nothing leaves the site.
+* First release. Logs every email the site sends, with when it was sent, to whom, its subject, its result and, when it failed, the mailer's error.
+* A failed email shows its cause and a fix beside the mailer's error, word for word: in the list, in the email view and in the red status header at the top of the screen.
+* The status header says how many emails failed in the last 24 hours, and shows a note when the last email could not be logged or another plugin replaces WordPress's mail function.
+* Send a test email from the Log tab to an address you choose, and see at once whether WordPress handed it to the mailer.
+* Send again: an email whose message content was stored whole, with no attachments and 50 recipients at most, can be sent once more to the same recipients. You confirm first, and every address is named. The new email is linked to the original.
+* Email alert, off until you switch it on ("Email me when an email fails" on the Settings tab): at most one email an hour, listing the newest failures with their cause. It never names a recipient.
+* Message content is not stored unless you switch on "Keep message content" (off by default). Password-reset and new-user emails are never stored. Stored content is cut at 100 KB of body and 4,000 bytes of header lines.
+* Old emails are deleted automatically after 7, 30, 90 or 365 days (30 by default). The log keeps at most 10,000 emails, and the oldest go first.
+* Settings tab: "Delete stored messages" removes stored content and keeps each row. "Empty the log" deletes every row. Both ask first, run in the background with progress, and can be cancelled.
+* Search, filters, and a view of each email. The view's HTML preview loads nothing and runs no script.
+* Export to CSV: the emails the Log tab's filters select, newest 10,000, without message content.
+* Tools → Export Personal Data and Tools → Erase Personal Data cover the logged emails.
+* WP-CLI commands: `wp performant-email-log list`, `test`, `prune` and `status`.
+* Copy diagnostics: a block to paste into a support request, at the foot of both tabs and in Tools → Site Health → Info. It holds versions, plugin and theme names, counts and settings, never an address, subject, message text or error text.
+* "Keep the log and settings when the plugin is deleted" at the foot of both tabs: off, so deleting the plugin removes everything unless you tick it.
+* On a phone, a collapsed row in the Log list shows its checkbox and subject; "Show more details" shows the time and recipients.

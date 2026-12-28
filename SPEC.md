@@ -7,7 +7,7 @@
 | Slug | `performant-email-log` (free on WordPress.org when checked 2026-12-06; recheck before submission) |
 | Status | draft |
 | Category | site-health-performance |
-| Last updated | 2026-12-19 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-email-log.md` (figures of 2026-12-06 and 2026-12-17), rechecked in §4 and §16 |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -124,6 +124,7 @@ On top of STANDARDS §1. Checked against §4: rule 2 changes a default of the cl
 | Automatic deletion, a row cap, "Empty the log" | yes |
 | WordPress's personal-data export and erase tools | yes |
 | WP-CLI, Copy diagnostics, Site Health info | yes |
+| CSV export of the listed emails, no message content (F11, the v0.2 scope) | yes: shipped in the 0.1.0 build, as the readme says |
 
 The plugin does the whole job of an email log for one site, and all of it is free: no account, no card, no email address asked for, nothing sent to us.
 
@@ -134,7 +135,7 @@ The plugin does the whole job of an email log for one site, and all of it is fre
 - **Trying a failed email again automatically:** without knowing the cause it can send duplicates. The owner sends again by hand (F6).
 - **Sending again with attachments, to more than 50 recipients, or to a changed recipient:** attachment files are not kept (Must never 2) and no more than 50 addresses are (F1); a changed recipient is a new email, not a repeat.
 - **Alerts to chat apps or webhooks:** each is an outside connection with its own settings; later, from support requests.
-- **Export of the log, "Load images" in previews, letting other roles see the log:** parity rows marked later.
+- **"Load images" in previews, letting other roles see the log:** parity rows marked later. (The CSV export is not among them: it is in the 0.1.0 build, F11.)
 - **The sender's IP address:** not stored (parity table).
 - **A line in Site Health → Status:** nothing of ours appears outside our own screen (STANDARDS N1); failures show on our screen and, when switched on, by email.
 
