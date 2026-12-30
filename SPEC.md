@@ -71,7 +71,7 @@ This is a well-served category. We do not send mail or replace anyone's mail plu
 | Search, and filters | v0.1: search in recipients and subject; filters by result and date | F4 |
 | HTML preview and raw view | v0.1: a preview that can load nothing and run nothing, and the source | F4 |
 | JSON preview | not doing: the raw view covers it | — |
-| Remote images blocked in previews, with "Load images" per entry | v0.1: always blocked; loading them is later | F4 |
+| Remote images blocked in previews, with "Load images" per entry | v0.1: always blocked. "Load images" is later: decided not now (Mike, 2026-12-30, #149): loading them contacts the hosts the email names and can fire tracking pixels; revisit from support requests | F4 |
 | Bulk delete | v0.1 | F4 |
 | Automatic deletion (log rotation) | v0.1, on by default | F8 |
 | Administrators always see the log; an option to let others | v0.1: administrators only, with a capability filter; a setting for other roles is later | §8, §9 |
@@ -135,7 +135,8 @@ The plugin does the whole job of an email log for one site, and all of it is fre
 - **Trying a failed email again automatically:** without knowing the cause it can send duplicates. The owner sends again by hand (F6).
 - **Sending again with attachments, to more than 50 recipients, or to a changed recipient:** attachment files are not kept (Must never 2) and no more than 50 addresses are (F1); a changed recipient is a new email, not a repeat.
 - **Alerts to chat apps or webhooks:** each is an outside connection with its own settings and its own failure mode, and no researched review asks for one (P2 is answered by the screen and the alert email). Decided not now (Mike, 2026-12-30, #151): revisit after the first release, only from support requests, and then as a Pro candidate. Must never 4 and the readme's External services stand unchanged.
-- **"Load images" in previews, letting other roles see the log:** parity rows marked later. (The CSV export is not among them: it is in the 0.1.0 build, F11.)
+- **"Load images" in previews:** decided not now (Mike, 2026-12-30, #149). Loading them sends a request from the administrator's browser to each host the email names, and open-tracking pixels would record an "open" and the owner's IP address. The Source view already shows every image URL. Must never 7, F4 and the preview's CSP stand unchanged.
+- **Letting other roles see the log:** a parity row marked later. (The CSV export is not among them: it is in the 0.1.0 build, F11.)
 - **The sender's IP address:** not stored (parity table).
 - **A line in Site Health → Status:** nothing of ours appears outside our own screen (STANDARDS N1); failures show on our screen and, when switched on, by email.
 
@@ -145,7 +146,7 @@ The plugin does the whole job of an email log for one site, and all of it is fre
 | --- | --- |
 | **v0.2** Export the logged emails to a CSV file: the rows the Log tab's filters select, newest 10,000 at most, never message content (F11) | yes |
 
-**Later items that are not in v0.2.** Each would break a Must never, send data off the site or add a setting that changes who sees the log, so each waits for Mike's decision (listed in the pull request that added v0.2, under "Decisions for Mike"): "Load images" in previews (Must never 7); letting other roles see the log (Must never 8). The "Not doing" lines above stand unchanged until he decides. Alerts to chat apps or webhooks (outside connections, Must never 4) were decided on 2026-12-30 (#151): not now; see "Not doing".
+**Later items that are not in v0.2.** Each would break a Must never, send data off the site or add a setting that changes who sees the log, so each waits for Mike's decision (listed in the pull request that added v0.2, under "Decisions for Mike"): letting other roles see the log (Must never 8). The "Not doing" lines above stand unchanged until he decides. "Load images" in previews (Must never 7) was decided on 2026-12-30 (#149): not now; see "Not doing". Alerts to chat apps or webhooks (outside connections, Must never 4) were decided on 2026-12-30 (#151): not now; see "Not doing".
 
 ## 8. User flows and acceptance criteria
 
