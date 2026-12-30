@@ -1,4 +1,5 @@
 === Performant Email Log ===
+Contributors: performantweb
 Tags: email log, mail log, email logging, wp mail, failed emails
 Requires at least: 6.8
 Tested up to: 7.2
