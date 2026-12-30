@@ -8,6 +8,6 @@
 
 **v0.2** (SPEC §7, "v0.2 scope", and every **v0.2** row of the parity table): the first item of the **later** list that fits SPEC §6, the CSV export (F11). Mike decided on 2026-12-25 that v0.2 issues do not wait for v0.1 to be released, so the planner may file them now.
 
-**v0.2 build order** (after the v0.1 milestones): Milestone 6: `LogQuery`'s batch read, `Export` and its handler, the link on the Log tab, the F11 tests and the §10 line. Open question 4 touches milestone 6. Not in v0.2, waiting for Mike: "Load images", other roles seeing the log, chat-app alerts (SPEC §7).
+**v0.2 build order** (after the v0.1 milestones): Milestone 6: `LogQuery`'s batch read, `Export` and its handler, the link on the Log tab, the F11 tests and the §10 line. Open question 4 touches milestone 6. Not in v0.2, waiting for Mike: "Load images", other roles seeing the log (SPEC §7). Chat-app and webhook alerts: decided not now (Mike, 2026-12-30, #151); revisit from support requests, then as a Pro candidate (SPEC §7).
 
 **Next:** feedback from the first users, then the later items still waiting for Mike's decision, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
