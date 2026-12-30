@@ -95,8 +95,13 @@ The From address is invalid or was rejected. Use a From address on your own doma
 
 An address is invalid, was rejected, or no recipient was given ("Invalid address:", "You must provide at least one recipient email address."). Check the address. The email was not sent to anyone.
 
+= Can editors or shop managers see the log? =
+
+No. Only administrators (the `manage_options` capability) see the log, because it holds the address of everyone the site writes to. There is no setting for it. A developer can change the capability with the filter `perfmail_capability` (for example to `manage_woocommerce`); whoever has that capability then gets the whole screen: the log, the email view, the CSV export, the settings, Send again and Empty the log.
+
 == For developers ==
 
+* Filter `perfmail_capability`: the capability needed for the screen, the REST routes and the CSV export (`manage_options` by default).
 * Filter `perfmail_record( $record, $args )`: change `recipients`, `subject`, `attachments` or `source` before an email is logged, or return `false` to not log it. `$args` is what WordPress passed to `wp_mail`.
 * Filter `perfmail_max_rows`: the most rows the log keeps (10,000 by default; a value under 100 counts as 100).
 * Filter `perfmail_store_body( $store, $args )`: return `false` to not store the content of one email while "Keep message content" is on. `$args` is what WordPress passed to `wp_mail`.
