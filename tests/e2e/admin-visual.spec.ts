@@ -34,7 +34,8 @@ for ( const direction of [ 'ltr', 'rtl' ] as const ) {
 					await expect( page.locator( 'iframe[sandbox]' ) ).toBeVisible();
 				}
 				await expect( page.locator( '#wpbody-content' ) ).toHaveScreenshot( `${ screen.name }-${ direction }.png`, {
-					mask: [ page.locator( 'time, .column-time, iframe' ) ],
+					// The diagnostics block lists this site's PHP, database, WordPress and active plugins, which differ by setup.
+					mask: [ page.locator( 'time, .column-time, iframe, #perfmail-diagnostics' ) ],
 					animations: 'disabled',
 				} );
 			} );
