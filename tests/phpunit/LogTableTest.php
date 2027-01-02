@@ -237,10 +237,10 @@ class LogTableTest extends LabTestCase {
 		ob_start();
 		( new LogTable( array() ) )->single_row( $item );
 		$row = (string) ob_get_clean();
-		// The subject cell is a <th> (the primary column); the others are <td>.
-		$this->assertSame( 1, preg_match( '/<(?:th|td)[^>]*\bcolumn-subject\b[^>]*>(.*?)<\/th>/s', $row, $subject ) );
+		// Core renders the primary column as a <th scope="row"> from WordPress 6.9, and as a <td> before that; the others are <td>.
+		$this->assertSame( 1, preg_match( '/<(th|td)[^>]*\bcolumn-subject\b[^>]*>(.*?)<\/\1>/s', $row, $subject ) );
 		$this->assertSame( 1, preg_match( '/<td[^>]*\bcolumn-time\b[^>]*>(.*?)<\/td>/s', $row, $time ) );
-		$this->assertStringContainsString( 'row-actions', $subject[1] );
+		$this->assertStringContainsString( 'row-actions', $subject[2] );
 		$this->assertStringNotContainsString( 'row-actions', $time[1] );
 	}
 
