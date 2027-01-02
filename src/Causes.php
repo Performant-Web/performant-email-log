@@ -204,8 +204,9 @@ final class Causes {
 
 	/**
 	 * The strings of some PHPMailer keys: the site's language first, then English. PHPMailer keeps its
-	 * strings in one static array that WordPress fills through gettext, so English is read with every
-	 * translation switched off, and the array is put back as it was.
+	 * strings in one static array that WordPress fills through gettext (in the PHPMailer of WordPress
+	 * 6.8 it is a property of each mailer, with nothing to put back), so English is read with every
+	 * translation switched off, and a static array is put back as it was.
 	 *
 	 * @param string[] $keys PHPMailer language keys.
 	 * @return array<int, array<string, string>>
@@ -215,6 +216,9 @@ final class Causes {
 		$mailer = new $class();
 		$access = \Closure::bind(
 			static function ( ?array $set = null ): array {
+				if ( ! ( new \ReflectionProperty( \PHPMailer\PHPMailer\PHPMailer::class, 'language' ) )->isStatic() ) {
+					return array();
+				}
 				$before = \PHPMailer\PHPMailer\PHPMailer::$language;
 				if ( null !== $set ) {
 					\PHPMailer\PHPMailer\PHPMailer::$language = $set;
