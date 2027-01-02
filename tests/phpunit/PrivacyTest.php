@@ -202,9 +202,8 @@ class PrivacyTest extends CleanupTestCase {
 		$GLOBALS['wp_current_filter'][] = 'admin_init'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Pretend to be inside admin_init; popped straight after.
 		Privacy::add_policy_text();
 		array_pop( $GLOBALS['wp_current_filter'] );
-		$property = new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' );
-		$property->setAccessible( true );
-		$ours = array_values( array_filter( $property->getValue(), static fn( array $p ): bool => 'Performant Email Log' === $p['plugin_name'] ) );
+		$property = perfmail_accessible( new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' ) );
+		$ours     = array_values( array_filter( $property->getValue(), static fn( array $p ): bool => 'Performant Email Log' === $p['plugin_name'] ) );
 		$this->assertCount( 1, $ours );
 		$this->assertStringContainsString( 'Keep message content', $ours[0]['policy_text'] );
 		$this->assertStringContainsString( '30 days', $ours[0]['policy_text'] );

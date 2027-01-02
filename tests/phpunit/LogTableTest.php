@@ -224,8 +224,7 @@ class LogTableTest extends LabTestCase {
 
 	public function test_subject_is_the_primary_column() {
 		$table  = new LogTable( array() );
-		$method = new \ReflectionMethod( $table, 'get_primary_column_name' );
-		$method->setAccessible( true );
+		$method = perfmail_accessible( new \ReflectionMethod( $table, 'get_primary_column_name' ) );
 		$this->assertSame( 'subject', $method->invoke( $table ) );
 		$this->assertSame( array( 'cb', 'time', 'to', 'subject', 'result', 'source' ), array_keys( $table->get_columns() ) );
 	}

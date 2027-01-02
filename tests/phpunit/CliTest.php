@@ -80,7 +80,7 @@ class CliTest extends CleanupTestCase {
 			'format' => 'csv',
 		);
 		$this->assertSame( 0, $this->run_cli( 'list', array(), $options ) );
-		$rows = array_map( 'str_getcsv', explode( "\n", $this->lines[0] ) );
+		$rows = array_map( static fn( $line ) => str_getcsv( $line, ',', '"', '' ), explode( "\n", $this->lines[0] ) );
 		$this->assertCount( 8, $rows );
 		$this->assertSame( array( 'id', 'created', 'status', 'to', 'subject', 'cause', 'error', 'source', 'origin' ), $rows[0] );
 		$this->assertSame( (string) $ids[6], $rows[1][0], 'The newest failure comes first.' );
