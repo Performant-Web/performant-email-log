@@ -115,7 +115,7 @@ class MailLabTest extends LabTestCase {
 		wp_mail( 'ok@lab.test', 'Hi', 'x' );
 
 		$this->assertInstanceOf( 'Perfmail_Lab_Mailer', $GLOBALS['phpmailer'] );
-		$this->assertSame( 'Perfmail_Lab_Mailer', ( new \ReflectionMethod( $GLOBALS['phpmailer'], 'postSend' ) )->class );
+		$this->assertSame( 'Perfmail_Lab_Mailer', perfmail_accessible( new \ReflectionMethod( $GLOBALS['phpmailer'], 'postSend' ) )->class );
 		$this->assertSame( 'mail', $GLOBALS['phpmailer']->Mailer );
 	}
 }
